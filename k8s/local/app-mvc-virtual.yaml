@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-mvc-virtual
+  namespace: benchmark
+  labels:
+    app: app-mvc-virtual
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app-mvc-virtual
+  template:
+    metadata:
+      labels:
+        app: app-mvc-virtual
+    spec:
+      containers:
+        - name: app-mvc-virtual
+          image: benchmark-mvc-virtual:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+              name: http
+          env:
+            - name: DOWNSTREAM_URL
+              value: "http://wiremock:8080"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://postgres:5432/benchmark"
+            - name: DB_USER
+              value: "bench"
+            - name: DB_PASSWORD
+              value: "bench123"
+            - name: HIKARI_POOL_SIZE
+              value: "10"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 12
+            periodSeconds: 2
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-mvc-virtual
+  namespace: benchmark
+  labels:
+    app: app-mvc-virtual
+spec:
+  ports:
+    - port: 8082
+      targetPort: 8082
+      name: http
+  selector:
+    app: app-mvc-virtual
+

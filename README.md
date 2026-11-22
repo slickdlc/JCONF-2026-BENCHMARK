@@ -110,14 +110,25 @@ k6 run --env TARGET_URL=http://localhost:8082 load-tests/scenario-io-bound.js
 
 ## ☸️ Ejecución en Kubernetes (K8s)
 
-Todos los scripts y manifiestos soportan ejecución nativa sobre Kubernetes (Minikube, Kind, Docker Desktop K8s o clúster remoto):
+El proyecto cuenta con dos conjuntos separados de manifiestos Kubernetes según el entorno de destino:
 
-### Manifiestos incluidos en `./k8s`:
+### 📁 Estructura de Manifiestos (`./k8s`)
+
+1. **`k8s/local/` (Para Minikube, Kind o Docker Desktop K8s):**
+   * Configurado con recursos reducidos (`250m - 500m` CPU, `256Mi - 512Mi` RAM) para permitir que los 7 microservicios corran cómodamente en una laptop sin saturar la máquina anfitriona.
+2. **`k8s/gcp/` (Para Google Kubernetes Engine en la Nube):**
+   * Configurado con recursos de alto rendimiento para instancias `c2-standard-4`:
+     * **Apps (`app-*`):** `1000m` request / `2000m` (2 vCPUs) limit, `1024Mi` request / `2048Mi` (2 GiB) limit, JVM `-XX:+UseZGC -Xms512m -Xmx1536m`.
+     * **WireMock:** `500m` request / `1500m` limit, `512Mi` / `1024Mi` (evita cuellos de botella al responder 240+ req/s concurrentes).
+     * **PostgreSQL:** `500m` request / `1000m` limit, `512Mi` / `1024Mi` (mantiene todo el dataset en memoria caché).
+     * **Prometheus & Grafana:** `250m` / `500m` CPU, `256Mi` / `512Mi` RAM.
+
+### Manifiestos incluidos en cada directorio:
 - `00-namespace.yaml`: Namespace dedicado `benchmark`.
-- `01-postgres.yaml`: PostgreSQL 17 con `init.sql` precargado (1,000 registros) y límites acotados.
+- `01-postgres.yaml`: PostgreSQL 17 con `init.sql` precargado (1,000 registros).
 - `02-wiremock.yaml`: WireMock 3.10 con los mocks downstream preconfigurados.
 - `03-monitoring.yaml`: Prometheus + Grafana con dashboards de métricas preconfigurados.
-- `app-mvc-platform.yaml`, `app-mvc-virtual.yaml`, `app-webflux.yaml`: Despliegues con aislamiento de CPU (500m) y memoria (384Mi).
+- `app-mvc-platform.yaml`, `app-mvc-virtual.yaml`, `app-webflux.yaml`: Despliegues de las aplicaciones bajo prueba.
 
 ### 1. Desplegar Infraestructura Base en K8s
 ```bash
@@ -258,6 +269,8 @@ kubectl get nodes
 ```
 
 #### Paso 3: Compilar y Subir Imágenes a Artifact Registry
+
+**Opción A: Con Docker Desktop local**
 El script compila los JARs con Maven, construye las imágenes Docker locales y las sube autenticado a Google Artifact Registry:
 ```powershell
 # En Windows PowerShell:
@@ -265,6 +278,21 @@ El script compila los JARs con Maven, construye las imágenes Docker locales y l
 
 # En Linux/macOS:
 ./scripts/push-images-gke.sh "TU_PROJECT_ID"
+```
+
+**Opción B: Sin Docker local (Google Cloud Build en la nube)**
+Si Docker Desktop no está instalado o tarda en iniciar, puedes compilar los JARs y construir las imágenes directamente en la infraestructura de GCP (aprovechando los 120 minutos gratis diarios de Cloud Build):
+```powershell
+# 1. Habilitar Cloud Build
+gcloud services enable cloudbuild.googleapis.com
+
+# 2. Compilar JARs con Maven
+mvn clean package -DskipTests
+
+# 3. Enviar a compilar y etiquetar directamente en Artifact Registry
+gcloud builds submit app-mvc-platform --tag us-central1-docker.pkg.dev/TU_PROJECT_ID/benchmark-images/benchmark-mvc-platform:latest
+gcloud builds submit app-mvc-virtual  --tag us-central1-docker.pkg.dev/TU_PROJECT_ID/benchmark-images/benchmark-mvc-virtual:latest
+gcloud builds submit app-webflux      --tag us-central1-docker.pkg.dev/TU_PROJECT_ID/benchmark-images/benchmark-webflux:latest
 ```
 
 #### Paso 4: Desplegar la Suite de Microservicios en GKE
@@ -280,6 +308,13 @@ Verifica que todos los pods alcancen el estado `1/1 Running`:
 ```powershell
 kubectl get pods -n benchmark
 ```
+
+> [!TIP]
+> **¿Qué hacer si los pods quedan en `ImagePullBackOff`?**  
+> Si aplicaste los manifiestos antes de que las imágenes terminaran de construirse en Artifact Registry, Kubernetes esperará en un ciclo de reintentos (*back-off*). Una vez subidas las imágenes, fuerza a Kubernetes a reiniciar los pods inmediatamente:
+> ```powershell
+> kubectl rollout restart deployment -n benchmark app-mvc-platform app-mvc-virtual app-webflux
+> ```
 
 #### Paso 5: Ejecutar los Benchmarks contra GKE
 Puedes correr escenarios individuales o la suite completa contra el clúster en la nube:
@@ -353,6 +388,53 @@ En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en
 - Un pool tradicional de 200 hilos con un `ThreadLocal` de 1MB consume 200MB.
 - Con 100,000 virtual threads, el mismo código intentaría alojar 100GB, provocando un rápido OutOfMemoryError.
 - **Solución recomendada:** Adoptar `ScopedValue` (JEP 446 / 481).
+
+---
+
+## 🔍 Explicación Técnica de los Resultados del Benchmark
+
+### 1. Escenario I/O-Bound (`/api/aggregate`)
+* **Platform Threads:** Colapsa rápidamente cuando las conexiones concurrentes superan el tamaño del pool de Tomcat (por defecto 200). Los nuevos requests entran en la cola de sockets del sistema operativo y los tiempos de respuesta p95/p99 se disparan por contención de hilos.
+* **Virtual Threads vs WebFlux:** Ambos alcanzan un rendimiento prácticamente idéntico. Virtual Threads suspende el hilo virtual en el carrier thread durante el bloqueo I/O de red (`SocketChannel`), mientras WebFlux utiliza el bucle de eventos no bloqueante de Netty.
+* **Veredicto:** **Empate técnico en throughput.** Virtual Threads gana por simplicidad extrema de código, manteniendo el estilo imperativo y stack traces secuenciales.
+
+---
+
+### 2. Escenario CPU-Bound (`/api/compute`)
+* **Comportamiento:** Las tres variantes muestran casi exactamente el mismo rendimiento y throughput.
+* **Razón (Ley de Amdahl):** Cuando una tarea consume 100% CPU física (hashing SHA-256), ningún modelo de concurrencia puede fabricar ciclos de procesamiento adicionales. Un hilo virtual ejecutando cálculo intensivo monopoliza su hilo carrier del sistema operativo sin ceder el control (*unmount*), reduciendo la concurrencia efectiva al número de núcleos físicos del hardware.
+* **Veredicto:** Ni Virtual Threads ni WebFlux ayudan en tareas CPU-intensivas; aquí la solución es paralelismo por GPU/Workers o escalado horizontal.
+
+---
+
+### 3. Escenario DB-Pool (`/api/db-read`)
+* **Comportamiento:** Aunque Virtual Threads permite crear 10,000 hilos concurrentes instantáneamente, el rendimiento queda limitado por el tamaño máximo del pool de conexiones a la base de datos (ej. HikariCP `maximum-pool-size = 20`).
+* **Efecto Embudo:** Los miles de hilos virtuales quedan bloqueados en `HikariPool.getConnection()`. Si bien no consumen memoria del sistema operativo para su pila (solo unos pocos kilobytes en Heap), la base de datos física sigue siendo el único cuello de botella.
+* **Veredicto:** Aumentar hilos virtuales no incrementa la capacidad de una base de datos relacional tradicional.
+
+---
+
+### 4. Escenario Streaming SSE: ¿Por qué Virtual Threads se degrada frente a WebFlux?
+
+Este es el hallazgo más crítico de la comparativa: **en streaming de eventos continuos (SSE) o WebSocket con clientes lentos, WebFlux supera con creces a Virtual Threads.**
+
+¿A qué se debe esto?
+
+1. **Ausencia de Backpressure en Spring MVC (`SseEmitter`):**
+   * En Spring MVC, `SseEmitter` utiliza un modelo puramente **Push**. El hilo virtual emite eventos al socket tan rápido como se generan (`emitter.send()`).
+   * Si el cliente HTTP es lento (consumidor con red deficiente o procesamiento lento), el buffer de socket del sistema operativo se llena rápidamente.
+   * `SseEmitter` continúa encolando eventos en memoria interna de la JVM, provocando una alta presión en la memoria Heap, pausas de Garbage Collection frecuentes y degradación del throughput global.
+2. **Backpressure Nativo de Reactive Streams en WebFlux:**
+   * Spring WebFlux implementa la especificación de **Reactive Streams** (`Flux.interval()`, `Mono`).
+   * El modelo reactivo es conducido por la demanda del consumidor (**Pull/Demand-driven**): el servidor no genera ni despacha el siguiente evento hasta que el cliente emite una señal de demanda (`Subscription.request(n)`).
+   * Si el cliente se detiene o ralentiza, el evento no se genera en memoria ni satura el buffer de salida.
+3. **Mapeo de Recursos por Conexión de Larga Duración:**
+   * En Virtual Threads, cada conexión SSE abierta retiene un hilo virtual en memoria y un contexto de socket durante toda la vida de la sesión (minutos u horas).
+   * En WebFlux, miles de conexiones SSE abiertas son multiplexadas de forma asíncrona por **un único Event Loop de Netty** sobre unos pocos hilos del sistema operativo, requiriendo órdenes de magnitud menos memoria de retención.
+
+> [!IMPORTANT]
+> **Conclusión sobre Streaming:**  
+> Si tu arquitectura requiere **eventos en tiempo real, WebSockets masivos, feeds de cotizaciones o Server-Sent Events (SSE)** con miles de clientes concurrentes de velocidad heterogénea, **Spring WebFlux sigue siendo la arquitectura superior y recomendada**. Para todo el resto de microservicios REST/CRUD, **Virtual Threads es la opción predilecta**.
 
 ---
 

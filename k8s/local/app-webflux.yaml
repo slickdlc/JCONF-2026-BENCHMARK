@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-webflux
+  namespace: benchmark
+  labels:
+    app: app-webflux
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app-webflux
+  template:
+    metadata:
+      labels:
+        app: app-webflux
+    spec:
+      containers:
+        - name: app-webflux
+          image: benchmark-webflux:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+              name: http
+          env:
+            - name: DOWNSTREAM_URL
+              value: "http://wiremock:8080"
+            - name: SPRING_R2DBC_URL
+              value: "r2dbc:postgresql://postgres:5432/benchmark"
+            - name: DB_USER
+              value: "bench"
+            - name: DB_PASSWORD
+              value: "bench123"
+            - name: R2DBC_POOL_SIZE
+              value: "10"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 12
+            periodSeconds: 2
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-webflux
+  namespace: benchmark
+  labels:
+    app: app-webflux
+spec:
+  ports:
+    - port: 8083
+      targetPort: 8083
+      name: http
+  selector:
+    app: app-webflux
+

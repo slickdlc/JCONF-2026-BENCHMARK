@@ -32,10 +32,11 @@ echo " Image Registry: $REGISTRY_URL"
 echo "=========================================================="
 
 # 1. Shared base infra
-kubectl apply -f k8s/00-namespace.yaml
-kubectl apply -f k8s/01-postgres.yaml
-kubectl apply -f k8s/02-wiremock.yaml
-kubectl apply -f k8s/03-monitoring.yaml
+echo "Applying shared base infra (PostgreSQL, WireMock, Monitoring) from k8s/gcp..."
+kubectl apply -f k8s/gcp/00-namespace.yaml
+kubectl apply -f k8s/gcp/01-postgres.yaml
+kubectl apply -f k8s/gcp/02-wiremock.yaml
+kubectl apply -f k8s/gcp/03-monitoring.yaml
 
 echo "Waiting for PostgreSQL & WireMock rollout in GKE..."
 kubectl rollout status deployment/postgres -n benchmark --timeout=120s
@@ -50,9 +51,9 @@ fi
 
 for t in "${TARGETS[@]}"; do
   echo ""
-  echo "Deploying app-$t to GKE with image from Artifact Registry..."
+  echo "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..."
   REMOTE_IMAGE="${REGISTRY_URL}/benchmark-${t}:latest"
-  sed "s|image: benchmark-${t}:latest|image: ${REMOTE_IMAGE}|g" "k8s/app-${t}.yaml" | kubectl apply -f -
+  sed "s|image: benchmark-${t}:latest|image: ${REMOTE_IMAGE}|g" "k8s/gcp/app-${t}.yaml" | kubectl apply -f -
   kubectl rollout status "deployment/app-${t}" -n benchmark --timeout=120s
 done
 

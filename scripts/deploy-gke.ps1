@@ -42,11 +42,11 @@ Write-Host " Image Registry: $RegistryUrl" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 # 1. Base shared infrastructure
-Write-Host "Applying shared base infra (PostgreSQL, WireMock, Monitoring)..." -ForegroundColor Yellow
-kubectl apply -f k8s/00-namespace.yaml
-kubectl apply -f k8s/01-postgres.yaml
-kubectl apply -f k8s/02-wiremock.yaml
-kubectl apply -f k8s/03-monitoring.yaml
+Write-Host "Applying shared base infra (PostgreSQL, WireMock, Monitoring) from k8s/gcp..." -ForegroundColor Yellow
+kubectl apply -f k8s/gcp/00-namespace.yaml
+kubectl apply -f k8s/gcp/01-postgres.yaml
+kubectl apply -f k8s/gcp/02-wiremock.yaml
+kubectl apply -f k8s/gcp/03-monitoring.yaml
 
 Write-Host "Waiting for PostgreSQL & WireMock rollout in GKE..." -ForegroundColor Yellow
 kubectl rollout status deployment/postgres -n benchmark --timeout=120s
@@ -57,8 +57,8 @@ $Targets = if ($Profile -eq "all") { @("mvc-platform", "mvc-virtual", "webflux")
 
 foreach ($t in $Targets) {
     Write-Host ""
-    Write-Host "Deploying app-$t to GKE with image from Artifact Registry..." -ForegroundColor Green
-    $yamlContent = Get-Content "k8s/app-${t}.yaml" -Raw
+    Write-Host "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..." -ForegroundColor Green
+    $yamlContent = Get-Content "k8s/gcp/app-${t}.yaml" -Raw
     $remoteImage = "${RegistryUrl}/benchmark-${t}:latest"
     $replacedYaml = $yamlContent -replace "image: benchmark-${t}:latest", "image: ${remoteImage}"
 

@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init-sql
+  namespace: benchmark
+data:
+  01-init.sql: |
+    CREATE TABLE IF NOT EXISTS products (
+        id BIGSERIAL PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        description TEXT,
+        price DOUBLE PRECISION,
+        category VARCHAR(100)
+    );
+
+    INSERT INTO products (name, description, price, category)
+    SELECT
+        'Product-' || i,
+        'Description for product ' || i || '. This is a benchmark test product with enough text to simulate real-world payload sizes.',
+        ROUND((RANDOM() * 1000)::numeric, 2),
+        CASE (i % 5)
+            WHEN 0 THEN 'electronics'
+            WHEN 1 THEN 'clothing'
+            WHEN 2 THEN 'books'
+            WHEN 3 THEN 'food'
+            WHEN 4 THEN 'sports'
+        END
+    FROM generate_series(1, 1000) AS i
+    ON CONFLICT DO NOTHING;
+
+    CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: benchmark
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_DB
+              value: "benchmark"
+            - name: POSTGRES_USER
+              value: "bench"
+            - name: POSTGRES_PASSWORD
+              value: "bench123"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U bench -d benchmark"]
+            initialDelaySeconds: 5
+            periodSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U bench -d benchmark"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d/01-init.sql
+              subPath: 01-init.sql
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: init-sql
+          configMap:
+            name: postgres-init-sql
+        - name: pgdata
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: benchmark
+  labels:
+    app: postgres
+spec:
+  ports:
+    - port: 5432
+      targetPort: 5432
+      name: postgres
+  selector:
+    app: postgres
+
