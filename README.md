@@ -201,9 +201,10 @@ Para realizar pruebas de rendimiento en condiciones de producción sin el ruido 
 ### 📋 Guía Paso a Paso para Replicar en GCP
 
 #### Paso 0: Prerrequisitos y Autenticación
-1. Tener instalado el CLI de Google Cloud (`gcloud`). En Windows:
+1. Tener instalado el CLI de Google Cloud (`gcloud`) y el plugin de autenticación para Kubernetes:
    ```powershell
    winget install Google.CloudSDK
+   gcloud components install gke-gcloud-auth-plugin
    ```
 2. Iniciar sesión y habilitar Application Default Credentials para Terraform:
    ```bash

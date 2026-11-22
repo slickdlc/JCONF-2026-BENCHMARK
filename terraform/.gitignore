@@ -32,3 +32,6 @@ terraform.rc
 *.key
 *.pem
 
+
+
+terraform.tfvars
