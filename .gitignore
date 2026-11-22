@@ -1,0 +1,86 @@
+# ==============================================================================
+# Git Ignore - Benchmark Suite & Cloud Infrastructure
+# ==============================================================================
+
+# ─── Cloud & Secrets (CRITICAL) ───
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*credentials*.json
+*service-account*.json
+*sa-*.json
+*.key
+*.pem
+*.pfx
+*.p12
+*.pkcs12
+.env
+.env.*
+*.env
+
+# ─── Terraform ───
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# ─── Java / Maven ───
+**/target/
+**/*.class
+**/*.jar
+**/*.war
+**/*.ear
+**/*.jfr
+hs_err_pid*
+replay_pid*
+.mvn/timing.properties
+
+# ─── Python (Plotting scripts) ───
+**/__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# ─── IDE & Editors ───
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.cursor/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.project
+.classpath
+.settings/
+
+# ─── OS Specific ───
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ─── Benchmark Raw Dumps (Keep charts, ignore raw load test data) ───
+results/*.csv
+results/*.json
+!results/.gitkeep
+!results/charts/
+

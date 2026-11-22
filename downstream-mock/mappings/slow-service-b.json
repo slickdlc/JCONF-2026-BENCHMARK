@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/service-b"
+  },
+  "response": {
+    "status": 200,
+    "body": "{\"source\": \"service-b\", \"data\": \"payload-bravo-67890\"}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "fixedDelayMilliseconds": 200
+  }
+}

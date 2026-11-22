@@ -1,0 +1,35 @@
+# ─────────────────────────────────────────────────
+# WebFlux (Reactor Netty + R2DBC)
+# ─────────────────────────────────────────────────
+server:
+  port: 8083
+
+spring:
+  application:
+    name: benchmark-webflux
+
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:r2dbc:postgresql://localhost:5432/benchmark}
+    username: ${DB_USER:bench}
+    password: ${DB_PASSWORD:bench123}
+    pool:
+      enabled: true
+      max-size: ${R2DBC_POOL_SIZE:10}
+      initial-size: 2
+
+# ─── Downstream mock ───
+downstream:
+  base-url: ${DOWNSTREAM_URL:http://localhost:9090}
+
+# ─── Actuator & Prometheus ───
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}

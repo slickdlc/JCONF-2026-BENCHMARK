@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "/service-c"
+  },
+  "response": {
+    "status": 200,
+    "body": "{\"source\": \"service-c\", \"data\": \"payload-charlie-24680\"}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "fixedDelayMilliseconds": 300
+  }
+}

@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  # ─── MVC Platform Threads ───
+  - job_name: 'mvc-platform'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['app-mvc-platform:8081']
+        labels:
+          variant: 'mvc-platform'
+
+  # ─── MVC Virtual Threads ───
+  - job_name: 'mvc-virtual'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['app-mvc-virtual:8082']
+        labels:
+          variant: 'mvc-virtual'
+
+  # ─── WebFlux ───
+  - job_name: 'webflux'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['app-webflux:8083']
+        labels:
+          variant: 'webflux'

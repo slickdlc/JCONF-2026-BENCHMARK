@@ -1,0 +1,44 @@
+# ─────────────────────────────────────────────────
+# MVC + Virtual Threads (Project Loom)
+# ─────────────────────────────────────────────────
+server:
+  port: 8082
+
+spring:
+  application:
+    name: benchmark-mvc-virtual
+  threads:
+    virtual:
+      enabled: true   # ← The one-line magic
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/benchmark}
+    username: ${DB_USER:bench}
+    password: ${DB_PASSWORD:bench123}
+    hikari:
+      maximum-pool-size: ${HIKARI_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 30000
+      pool-name: HikariPool-MVC-Virtual
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+# ─── Downstream mock ───
+downstream:
+  base-url: ${DOWNSTREAM_URL:http://localhost:9090}
+
+# ─── Actuator & Prometheus ───
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}

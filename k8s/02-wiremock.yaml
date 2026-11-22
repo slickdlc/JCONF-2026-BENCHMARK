@@ -1,0 +1,119 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wiremock-mappings
+  namespace: benchmark
+data:
+  slow-service-a.json: |
+    {
+      "request": {
+        "method": "GET",
+        "url": "/service-a"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"source\": \"service-a\", \"data\": \"payload-alpha-12345\"}",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "fixedDelayMilliseconds": 100
+      }
+    }
+  slow-service-b.json: |
+    {
+      "request": {
+        "method": "GET",
+        "url": "/service-b"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"source\": \"service-b\", \"data\": \"payload-bravo-67890\"}",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "fixedDelayMilliseconds": 200
+      }
+    }
+  slow-service-c.json: |
+    {
+      "request": {
+        "method": "GET",
+        "url": "/service-c"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"source\": \"service-c\", \"data\": \"payload-charlie-99999\"}",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "fixedDelayMilliseconds": 300
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiremock
+  namespace: benchmark
+  labels:
+    app: wiremock
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wiremock
+  template:
+    metadata:
+      labels:
+        app: wiremock
+    spec:
+      containers:
+        - name: wiremock
+          image: wiremock/wiremock:3.10.0
+          imagePullPolicy: IfNotPresent
+          args: ["--local-response-templating"]
+          ports:
+            - containerPort: 8080
+              name: http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /__admin/mappings
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /__admin/mappings
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          volumeMounts:
+            - name: mappings
+              mountPath: /home/wiremock/mappings
+      volumes:
+        - name: mappings
+          configMap:
+            name: wiremock-mappings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wiremock
+  namespace: benchmark
+  labels:
+    app: wiremock
+spec:
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+  selector:
+    app: wiremock
+
