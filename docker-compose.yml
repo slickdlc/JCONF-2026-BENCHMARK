@@ -14,7 +14,7 @@ services:
 
   # ─── Downstream Mock (WireMock) ───
   wiremock:
-    image: wiremock/wiremock:3.10.0
+    image: wiremock/wiremock:3.13.2
     container_name: benchmark-wiremock
     ports:
       - "9090:8080"
@@ -34,7 +34,7 @@ services:
 
   # ─── PostgreSQL ───
   postgres:
-    image: postgres:17
+    image: postgres:18.7-trixie
     container_name: benchmark-postgres
     ports:
       - "5432:5432"
@@ -44,7 +44,7 @@ services:
       POSTGRES_PASSWORD: bench123
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql   # PG 18+: volume root changed
     deploy:
       resources:
         limits:
@@ -131,7 +131,7 @@ services:
 
   # ─── Prometheus ───
   prometheus:
-    image: prom/prometheus:v2.54.0
+    image: prom/prometheus:v3.16.0
     container_name: benchmark-prometheus
     ports:
       - "9091:9090"
@@ -146,7 +146,7 @@ services:
 
   # ─── Grafana ───
   grafana:
-    image: grafana/grafana:11.3.0
+    image: grafana/grafana:13.3.1
     container_name: benchmark-grafana
     ports:
       - "3000:3000"

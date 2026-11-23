@@ -1,5 +1,7 @@
 {
-  "annotations": { "list": [] },
+  "annotations": {
+    "list": []
+  },
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -10,7 +12,12 @@
     {
       "title": "HTTP Request Rate (req/s)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "rate(http_server_requests_seconds_count{uri=~\"/api/.*\"}[30s])",
@@ -27,7 +34,12 @@
     {
       "title": "Response Time p95 (ms)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.95, rate(http_server_requests_seconds_bucket{uri=~\"/api/.*\"}[30s])) * 1000",
@@ -44,7 +56,12 @@
     {
       "title": "Response Time p99 (ms)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
       "targets": [
         {
           "expr": "histogram_quantile(0.99, rate(http_server_requests_seconds_bucket{uri=~\"/api/.*\"}[30s])) * 1000",
@@ -61,7 +78,12 @@
     {
       "title": "JVM Heap Used (MB)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
       "targets": [
         {
           "expr": "jvm_memory_used_bytes{area=\"heap\"} / 1024 / 1024",
@@ -78,7 +100,12 @@
     {
       "title": "Live Threads",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
       "targets": [
         {
           "expr": "jvm_threads_live_threads",
@@ -90,7 +117,12 @@
     {
       "title": "GC Pause Duration (ms)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
       "targets": [
         {
           "expr": "rate(jvm_gc_pause_seconds_sum[30s]) * 1000",
@@ -107,7 +139,12 @@
     {
       "title": "HikariCP Active Connections",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
       "targets": [
         {
           "expr": "hikaricp_connections_active",
@@ -124,7 +161,12 @@
     {
       "title": "CPU Usage (%)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
       "targets": [
         {
           "expr": "system_cpu_usage * 100",
@@ -142,12 +184,43 @@
           "unit": "percent"
         }
       }
+    },
+    {
+      "title": "Virtual Threads: pinned events/s & live (mounted/queued)",
+      "type": "timeseries",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "rate(jvm_threads_virtual_pinned_seconds_count[30s])",
+          "legendFormat": "{{application}} pinned/s",
+          "refId": "A"
+        },
+        {
+          "expr": "jvm_threads_virtual_live_threads",
+          "legendFormat": "{{application}} live {{scheduling_status}}",
+          "refId": "B"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
-  "tags": ["benchmark", "spring-boot", "virtual-threads"],
-  "templating": { "list": [] },
-  "time": { "from": "now-15m", "to": "now" },
+  "tags": [
+    "benchmark",
+    "spring-boot",
+    "virtual-threads"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
   "title": "Virtual Threads vs WebFlux Benchmark",
   "uid": "vt-vs-webflux-benchmark"
 }

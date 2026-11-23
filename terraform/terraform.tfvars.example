@@ -8,15 +8,17 @@ region       = "us-central1"
 zone         = "us-central1-a"
 cluster_name = "benchmark-gke"
 
-# Compute-optimized c2-standard-4 (4 vCPU, 16GB RAM) guarantees physical core pinning
-# without noisy-neighbor throttling during latency & CPU benchmarks.
-# Alternative cost-effective option: "e2-standard-4" or "n2-standard-4"
-machine_type = "c2-standard-4"
+# Current-generation compute: c4-standard-4 (Intel Xeon 6). AMD alternative: c4d-standard-4.
+# C4/C4D require Hyperdisk boot disks (hyperdisk-balanced) and gVNIC (set in gke.tf).
+machine_type = "c4-standard-4"
 
 # 2 worker nodes: 1 for infra (PostgreSQL, Wiremock, Prometheus, Grafana), 1 dedicated for target app
 node_count   = 2
 disk_size_gb = 50
-disk_type    = "pd-ssd"
+disk_type    = "hyperdisk-balanced"
 
 artifact_repo_name = "benchmark-images"
+
+# Start of the 30-day GKE upgrade freeze for the benchmark campaign (RFC3339).
+campaign_freeze_start = "2026-11-23T00:00:00Z"
 

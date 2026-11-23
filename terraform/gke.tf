@@ -2,9 +2,9 @@ resource "google_container_cluster" "primary" {
   name     = var.cluster_name
   location = var.zone # Zonal cluster ensures zero cross-zone latency jitter for benchmark accuracy
 
-  # Remove default node pool immediately to replace with custom dedicated benchmark pool
-  remove_default_node_pool = true
-  initial_node_count       = 1
+  # No default node pool (GKE 1.36.4+ way: initial_node_count = 0 instead of the
+  # deprecated remove_default_node_pool). Nodes come from the dedicated pool below.
+  initial_node_count = 0
 
   network    = google_compute_network.vpc.id
   subnetwork = google_compute_subnetwork.subnet.id
@@ -41,6 +41,23 @@ resource "google_container_cluster" "primary" {
     channel = "REGULAR"
   }
 
+  # Freeze upgrades (control plane AND nodes) for the benchmark campaign: an
+  # upgrade between runs would change kernel/containerd/kubelet and invalidate
+  # comparisons. NO_UPGRADES exclusions are limited to 30 days by GKE.
+  maintenance_policy {
+    daily_maintenance_window {
+      start_time = "03:00"
+    }
+    maintenance_exclusion {
+      exclusion_name = "benchmark-campaign-freeze"
+      start_time     = var.campaign_freeze_start
+      end_time       = timeadd(var.campaign_freeze_start, "720h")
+      exclusion_options {
+        scope = "NO_UPGRADES"
+      }
+    }
+  }
+
   deletion_protection = false
 
   lifecycle {
@@ -61,6 +78,14 @@ resource "google_container_node_pool" "benchmark_pool" {
     machine_type = var.machine_type
     disk_size_gb = var.disk_size_gb
     disk_type    = var.disk_type
+
+    # Container-Optimized OS with containerd (GKE default; stated explicitly).
+    image_type = "COS_CONTAINERD"
+
+    # Required by C4/C4D (and recommended for all series): Google Virtual NIC.
+    gvnic {
+      enabled = true
+    }
 
     service_account = google_service_account.gke_node_sa.email
     oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
@@ -84,6 +109,9 @@ resource "google_container_node_pool" "benchmark_pool" {
     }
   }
 
+  # GKE requires auto_upgrade=true for clusters enrolled in a release channel.
+  # Version stability during a campaign is guaranteed instead by the maintenance
+  # exclusion on the cluster (see maintenance_policy in google_container_cluster).
   management {
     auto_repair  = true
     auto_upgrade = true

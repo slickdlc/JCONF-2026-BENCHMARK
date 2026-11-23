@@ -1,13 +1,16 @@
-FROM eclipse-temurin:21-jre
+# JDK 25 LTS, pinned patch release (Temurin 25.0.5.1+2) for reproducibility.
+FROM eclipse-temurin:25.0.5.1_2-jre-noble
 WORKDIR /app
 COPY target/*.jar app.jar
 EXPOSE 8082
 
-# JVM flags MUST be identical across the 3 variants. --enable-preview is hard-wired in
-# the ENTRYPOINT (required for StructuredTaskScope in JDK 21) so overriding JAVA_OPTS
-# can never drop it. JFR is NOT enabled by default: it added overhead to this variant
-# only. For pinning demos, add to JAVA_OPTS:
-#   -XX:StartFlightRecording=filename=/tmp/vt.jfr,settings=default -Djdk.tracePinnedThreads=short
+# JVM flags MUST be identical across the 3 variants; override JAVA_OPTS from
+# K8s/compose. No preview features (the benchmark measures GA Java only).
+# Pinning is observed via Micrometer jvm.threads.virtual.pinned (JFR-based) in ALL
+# variants; -Djdk.tracePinnedThreads no longer exists in JDK 24+.
 ENV JAVA_OPTS="-XX:+UseG1GC -XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=75 -Xlog:gc*:file=/tmp/gc.log:time,uptime:filecount=2,filesize=20m"
 
-ENTRYPOINT ["sh", "-c", "exec java --enable-preview $JAVA_OPTS -jar app.jar"]
+# Run as non-root (uid 1000 = 'ubuntu' in the noble base image).
+USER 1000:1000
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

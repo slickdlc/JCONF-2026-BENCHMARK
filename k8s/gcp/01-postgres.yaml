@@ -51,7 +51,7 @@ spec:
         bench-role: infra
       containers:
         - name: postgres
-          image: postgres:17
+          image: postgres:18.7-trixie
           imagePullPolicy: IfNotPresent
           # Track per-query CPU/latency and allow enough connections for pool tests.
           args: ["-c", "max_connections=200", "-c", "shared_buffers=256MB"]
@@ -89,7 +89,7 @@ spec:
               mountPath: /docker-entrypoint-initdb.d/01-init.sql
               subPath: 01-init.sql
             - name: pgdata
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql   # PG 18+: PGDATA=/var/lib/postgresql/18/docker
       volumes:
         - name: init-sql
           configMap:

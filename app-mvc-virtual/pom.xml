@@ -15,10 +15,10 @@
     <description>Spring MVC with virtual threads enabled (Project Loom)</description>
 
     <dependencies>
-        <!-- Web (Tomcat) -->
+        <!-- Web MVC (Tomcat). Boot 4 name of the former spring-boot-starter-web. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
         <!-- Database (JDBC + JPA) -->
@@ -52,15 +52,6 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <compilerArgs>
-                        <arg>--enable-preview</arg>
-                    </compilerArgs>
-                </configuration>
-            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

@@ -31,12 +31,8 @@
             <artifactId>r2dbc-postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
-        <!-- JDBC driver still needed for Flyway / schema init -->
-        <dependency>
-            <groupId>org.postgresql</groupId>
-            <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
-        </dependency>
+        <!-- (Removed the JDBC driver: there is no Flyway/JDBC in this variant, it was
+             dead weight on the classpath of the reactive app.) -->
 
         <!-- Observability -->
         <dependency>

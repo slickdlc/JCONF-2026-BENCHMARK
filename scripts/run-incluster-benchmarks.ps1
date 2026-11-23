@@ -119,6 +119,11 @@ function Export-Prometheus([string]$k6Pod, [double]$startEpoch, [double]$endEpoc
         "r2dbc_acquired"        = "r2dbc_pool_acquired_connections{application=`"$app`"}"
         "r2dbc_pending"         = "r2dbc_pool_pending_connections{application=`"$app`"}"
         "tomcat_threads_busy"   = "tomcat_threads_busy_threads{application=`"$app`"}"
+        # Loom observability (micrometer-java21, present in ALL variants)
+        "vt_pinned_rate"        = "sum(rate(jvm_threads_virtual_pinned_seconds_count{application=`"$app`"}[15s]))"
+        "vt_pinned_seconds"     = "sum(rate(jvm_threads_virtual_pinned_seconds_sum{application=`"$app`"}[15s]))"
+        "vt_live"               = "sum(jvm_threads_virtual_live_threads{application=`"$app`"}) by (scheduling_status)"
+        "vt_carriers"           = "jvm_threads_virtual_pool_size_threads{application=`"$app`"}"
         "http_server_rps"       = "sum(rate(http_server_requests_seconds_count{application=`"$app`",uri=~`"/api/.*`"}[15s])) by (status)"
     }
     $result = [ordered]@{}
@@ -222,6 +227,9 @@ $manifest = [ordered]@{
     profiles = $SelectedProfiles; scenarios = $SelectedScenarios; bulkhead_permits = $BulkheadPermits
     started_at = (Get-Date).ToString("o")
     nodes = ((& kubectl get nodes -L bench-role,node.kubernetes.io/instance-type -o wide) | Out-String)
+    # Control plane / kubelet versions: must be identical across all executions.
+    k8s_versions = ((& kubectl version -o json 2>$null) | Out-String)
+    k6_version = ((& kubectl exec -n $Namespace $k6Pod -- k6 version 2>$null) | Out-String).Trim()
     images = [ordered]@{}
     executions = @()
 }

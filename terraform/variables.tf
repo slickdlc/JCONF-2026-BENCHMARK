@@ -22,9 +22,9 @@ variable "cluster_name" {
 }
 
 variable "machine_type" {
-  description = "Machine type for the benchmark node pool. 'c2-standard-4' (Compute-Optimized, 3.8 GHz all-core turbo) or 'n2-standard-4' is strongly recommended to eliminate hypervisor CPU throttling / noisy neighbors."
+  description = "Machine type for the benchmark node pool. Current-generation 'c4-standard-4' (Intel Xeon 6 / Granite Rapids) by default; 'c4d-standard-4' (AMD EPYC Turin) is the AMD equivalent. C2 is a previous generation and should not be used for new benchmarks. C4/C4D require Hyperdisk boot disks and gVNIC (both configured in gke.tf)."
   type        = string
-  default     = "c2-standard-4"
+  default     = "c4-standard-4"
 }
 
 variable "node_count" {
@@ -40,9 +40,15 @@ variable "disk_size_gb" {
 }
 
 variable "disk_type" {
-  description = "Disk type for worker nodes (pd-ssd or pd-balanced)."
+  description = "Boot disk type for worker nodes. C4/C4D only support Hyperdisk: use 'hyperdisk-balanced'. (pd-ssd only works with older series such as C2/N2.)"
   type        = string
-  default     = "pd-ssd"
+  default     = "hyperdisk-balanced"
+}
+
+variable "campaign_freeze_start" {
+  description = "RFC3339 start of the 30-day NO_UPGRADES maintenance exclusion that freezes GKE versions during the benchmark campaign (set it to the day you provision the cluster)."
+  type        = string
+  default     = "2026-11-23T00:00:00Z"
 }
 
 variable "artifact_repo_name" {

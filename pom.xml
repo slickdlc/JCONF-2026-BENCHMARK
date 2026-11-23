@@ -7,7 +7,9 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.1</version>
+        <!-- Spring Boot 4.2 (Spring Framework 7.1, Hibernate 7, Jackson 3, Micrometer 1.18).
+             Boot 3.x OSS support has ended; the benchmark must reflect the current stack. -->
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -25,10 +27,21 @@
     </modules>
 
     <properties>
-        <java.version>21</java.version>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <!-- JDK 25 LTS only. No preview features: the benchmark measures what
+             teams actually run in production (JEP 491: synchronized no longer pins). -->
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <dependencies>
+        <!-- Virtual-thread metrics for ALL variants (same overhead everywhere):
+             jvm.threads.virtual.pinned (JFR-based), jvm.threads.virtual.live{mounted|queued},
+             jvm.threads.virtual.parallelism / pool.size. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-java21</artifactId>
+        </dependency>
+    </dependencies>
 
 </project>

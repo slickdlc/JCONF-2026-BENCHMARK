@@ -49,7 +49,7 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:17
+          image: postgres:18.7-trixie
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5432
@@ -83,7 +83,7 @@ spec:
               mountPath: /docker-entrypoint-initdb.d/01-init.sql
               subPath: 01-init.sql
             - name: pgdata
-              mountPath: /var/lib/postgresql/data
+              mountPath: /var/lib/postgresql   # PG 18+: PGDATA=/var/lib/postgresql/18/docker
       volumes:
         - name: init-sql
           configMap:

@@ -15,10 +15,10 @@
     <description>Spring MVC with classic Tomcat platform thread pool</description>
 
     <dependencies>
-        <!-- Web (Tomcat) -->
+        <!-- Web MVC (Tomcat). Boot 4 name of the former spring-boot-starter-web. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
         <!-- Database (JDBC + JPA) -->

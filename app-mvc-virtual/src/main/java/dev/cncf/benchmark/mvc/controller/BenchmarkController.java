@@ -18,17 +18,24 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import jakarta.annotation.PreDestroy;
+
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.StructuredTaskScope;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Benchmark controller for the MVC + Virtual Threads variant.
+ * Benchmark controller for the MVC + Virtual Threads variant (JDK 25).
  *
  * Key differences from the platform-threads version:
- *   - Uses Structured Concurrency (StructuredTaskScope, JEP 480) for I/O-bound
+ *   - Fan-out runs on Executors.newVirtualThreadPerTaskExecutor(): stable, GA API.
+ *     (StructuredTaskScope is still a PREVIEW API in JDK 25 and would require
+ *     --enable-preview, which production services do not run with. It belongs in
+ *     the slides as a "where Loom is going" code sample, not in a benchmark.)
  *   - SSE emitter runs on virtual threads (unbounded, lightweight)
  *   - No OS thread pool starvation — no fixed executor required
  *   - Optional admission BULKHEAD (Semaphore) on /api/aggregate, enabled with
@@ -41,6 +48,9 @@ public class BenchmarkController {
 
     private final DownstreamService downstreamService;
     private final ProductRepository productRepository;
+
+    /** One new virtual thread per downstream call (the idiomatic Loom executor). */
+    private final ExecutorService fanOutExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     /** null = bulkhead disabled (default, pure Loom behaviour). */
     private final Semaphore aggregateBulkhead;
@@ -69,15 +79,19 @@ public class BenchmarkController {
         this.dbSimulatedLatencySeconds = dbSimulatedLatencyMs / 1000.0;
     }
 
+    @PreDestroy
+    void shutdownExecutor() {
+        fanOutExecutor.shutdownNow();
+    }
+
     // ─────────────────────────────────────────────
     // Scenario 1: I/O-bound (3 parallel HTTP calls)
-    // Uses StructuredTaskScope.ShutdownOnFailure for structured concurrency:
-    //   - All subtasks run on virtual threads automatically
-    //   - If any subtask fails, the remaining are cancelled
-    //   - Clean stack traces and automatic lifecycle management
+    // Same shape as the platform variant (CompletableFuture + executor) so the
+    // ONLY difference measured is the thread model: virtual vs bounded platform.
     // ─────────────────────────────────────────────
     @GetMapping("/aggregate")
     public AggregatedResponse aggregate() throws InterruptedException {
+        // throws InterruptedException: Semaphore.tryAcquire below
         if (aggregateBulkhead == null) {
             return doAggregate();
         }
@@ -92,32 +106,27 @@ public class BenchmarkController {
         }
     }
 
-    private AggregatedResponse doAggregate() throws InterruptedException {
+    private AggregatedResponse doAggregate() {
         long start = System.currentTimeMillis();
         Thread currentThread = Thread.currentThread();
 
-        try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
-            var futureA = scope.fork(downstreamService::callServiceA);
-            var futureB = scope.fork(downstreamService::callServiceB);
-            var futureC = scope.fork(downstreamService::callServiceC);
+        CompletableFuture<ServiceResponse> futureA =
+                CompletableFuture.supplyAsync(downstreamService::callServiceA, fanOutExecutor);
+        CompletableFuture<ServiceResponse> futureB =
+                CompletableFuture.supplyAsync(downstreamService::callServiceB, fanOutExecutor);
+        CompletableFuture<ServiceResponse> futureC =
+                CompletableFuture.supplyAsync(downstreamService::callServiceC, fanOutExecutor);
 
-            scope.join();           // Wait for all subtasks
-            scope.throwIfFailed();  // Propagate any failure
+        // Identical join semantics to the platform variant (fairness). Each call is
+        // bounded by the HTTP client's read timeout.
+        CompletableFuture.allOf(futureA, futureB, futureC).join();
 
-            List<ServiceResponse> results = List.of(
-                    futureA.get(),
-                    futureB.get(),
-                    futureC.get()
-            );
+        List<ServiceResponse> results = List.of(futureA.join(), futureB.join(), futureC.join());
+        long elapsed = System.currentTimeMillis() - start;
+        String threadInfo = "virtual | " + currentThread.getName()
+                + " | isVirtual=" + currentThread.isVirtual();
 
-            long elapsed = System.currentTimeMillis() - start;
-            String threadInfo = "virtual+structured | " + currentThread.getName()
-                    + " | isVirtual=" + currentThread.isVirtual();
-
-            return new AggregatedResponse(results, elapsed, threadInfo);
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw new RuntimeException("Downstream call failed", e.getCause());
-        }
+        return new AggregatedResponse(results, elapsed, threadInfo);
     }
 
     // ─────────────────────────────────────────────

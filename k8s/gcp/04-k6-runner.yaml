@@ -18,10 +18,18 @@ spec:
       # Load generator lives on the infra node, never next to the SUT.
       nodeSelector:
         bench-role: infra
+      # k6 v2 image runs as non-root uid 12345: make the emptyDir writable for it.
+      securityContext:
+        runAsUser: 12345
+        runAsGroup: 12345
+        fsGroup: 12345
       containers:
       - name: k6
-        image: grafana/k6:0.56.0
-        command: ["sh", "-c", "mkdir -p /results && tail -f /dev/null"]
+        # k6 v2 (2.x line, actively supported). Alpine-based: provides sh, wget, tar
+        # (tar is required by `kubectl cp`).
+        image: grafana/k6:2.4.0
+        # k6 v2 image ENTRYPOINT is ["k6"]: override it to keep the pod idle.
+        command: ["sh", "-c", "mkdir -p /results && exec tail -f /dev/null"]
         resources:
           requests:
             cpu: 1000m

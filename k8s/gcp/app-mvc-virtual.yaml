@@ -48,8 +48,7 @@ spec:
             # 0 = pure Loom. The runner sets it to 50 for the "mvc-virtual-bulkhead" profile.
             - name: VT_BULKHEAD_MAX_CONCURRENT
               value: "0"
-            # IDENTICAL JVM flags in the 3 variants (--enable-preview is hard-wired
-            # in the Dockerfile ENTRYPOINT because StructuredTaskScope needs it).
+            # IDENTICAL JVM flags in the 3 variants (JDK 25, no preview features).
             - name: JAVA_OPTS
               value: "-XX:+UseG1GC -Xms1g -Xmx1g -XX:ActiveProcessorCount=2 -XX:+PrintCommandLineFlags -Xlog:gc*:file=/tmp/gc.log:time,uptime:filecount=2,filesize=20m"
           # Guaranteed QoS (requests == limits): no CFS-burst noise between runs.

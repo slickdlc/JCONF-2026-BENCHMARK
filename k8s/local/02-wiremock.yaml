@@ -69,7 +69,7 @@ spec:
     spec:
       containers:
         - name: wiremock
-          image: wiremock/wiremock:3.10.0
+          image: wiremock/wiremock:3.13.2
           imagePullPolicy: IfNotPresent
           args: ["--local-response-templating"]
           ports:

@@ -71,7 +71,7 @@ spec:
         bench-role: infra
       containers:
         - name: wiremock
-          image: wiremock/wiremock:3.10.0
+          image: wiremock/wiremock:3.13.2
           imagePullPolicy: IfNotPresent
           # CRITICAL for the I/O scenario. With defaults, WireMock holds a Jetty
           # thread for the whole fixedDelay (~25 threads -> ~33 req/s of
@@ -93,7 +93,7 @@ spec:
           env:
             - name: JAVA_OPTS
               value: "-Xms1g -Xmx1g -XX:+UseG1GC"
-          # Infra node budget (c2-standard-4 ~3.9 vCPU allocatable, minus kube-system):
+          # Infra node budget (c4-standard-4 ~3.9 vCPU allocatable, minus kube-system):
           # requests: wiremock 1000m + k6 1000m + postgres 500m + prom 100m + grafana 100m = 2.7 vCPU
           resources:
             requests:

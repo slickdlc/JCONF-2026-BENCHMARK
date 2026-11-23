@@ -9,9 +9,27 @@
 
 Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de recursos las 3 arquitecturas de concurrencia líderes en el ecosistema Java / Spring Boot:
 
-1. **`app-mvc-platform`**: Spring Boot MVC tradicional con pool de Platform Threads (Tomcat configurado a 50 hilos del sistema operativo).
-2. **`app-mvc-virtual`**: Spring Boot MVC impulsado por **Virtual Threads (Project Loom)** con Structured Concurrency (`StructuredTaskScope`, JEP 480 — Preview en JDK 21, requiere `--enable-preview`).
-3. **`app-webflux`**: Spring Boot WebFlux totalmente no bloqueante con Netty, Project Reactor (`Mono`/`Flux`) y R2DBC.
+1. **`app-mvc-platform`**: Spring MVC tradicional con pool de Platform Threads (Tomcat configurado a 50 hilos del sistema operativo).
+2. **`app-mvc-virtual`**: Spring MVC con **Virtual Threads** (`spring.threads.virtual.enabled=true`); el fan-out usa `Executors.newVirtualThreadPerTaskExecutor()` (API estable, sin `--enable-preview`).
+3. **`app-webflux`**: Spring WebFlux totalmente no bloqueante con Netty, Project Reactor (`Mono`/`Flux`) y R2DBC.
+
+### 🧱 Stack (estado del arte, noviembre 2026)
+
+Solo se usan versiones con soporte vigente y **ninguna característica en preview**: el benchmark mide lo que un equipo pondría hoy en producción.
+
+| Componente | Versión | Nota |
+|:--|:--|:--|
+| JDK | **25 LTS** (Temurin 25.0.5.1, `eclipse-temurin:25.0.5.1_2-jre-noble`) | JEP 491: `synchronized` ya no fija (*pin*) el hilo virtual. JDK 21 queda descartado |
+| Spring Boot | **4.2.0** (Spring Framework 7.1, Hibernate 7.4, Jackson 3.1, Tomcat 11, Reactor 2026.0, Micrometer 1.18) | Boot 3.x ya no tiene soporte OSS |
+| Pools / drivers | HikariCP 7.1, PostgreSQL JDBC 42.7.14, r2dbc-postgresql 1.1.3 | gestionados por el BOM de Boot |
+| Build | Maven 3.9.16 (wrapper, con checksum SHA-256) | |
+| PostgreSQL | **18.7** | volumen en `/var/lib/postgresql` (cambio de PG 18) |
+| WireMock | 3.13.2 (estable; 4.x sigue en beta) | |
+| k6 | **2.4.0** | |
+| Prometheus / Grafana | 3.16.0 / 13.3.1 | |
+| GKE | canal REGULAR, nodos **`c4-standard-4`** (Intel Xeon 6) con Hyperdisk Balanced + gVNIC | C2 es de generación anterior |
+| Terraform | ≥ 1.12, provider `google` **8.x** | |
+| Métricas de Loom | `micrometer-java21` en las 3 variantes: `jvm.threads.virtual.pinned`, `.live{mounted,queued}`, `.parallelism` | sustituye a `-Djdk.tracePinnedThreads` (eliminado en JDK 24) |
 
 ---
 
@@ -19,8 +37,8 @@ Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de
 
 ```
                      ┌──────────────────────────────────────────────┐
-                     │          k6 Load Testing Engine              │
-                     │       (ramping-vus: 10 -> 30 -> 80)          │
+                     │          k6 2.x Load Testing Engine          │
+                     │  (constant-arrival-rate, escalones de carga) │
                      └──────────────────────┬───────────────────────┘
                                             │ HTTP / SSE
                     ┌───────────────────────┴───────────────────────┐
@@ -29,7 +47,7 @@ Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de
          ┌───────────────────┐             ┌─────────────────┐ ┌──────────────┐
          │ app-mvc-platform  │             │ app-mvc-virtual │ │ app-webflux  │
          │ (Platform Threads)│             │ (Virtual Threads│ │  (Reactor /  │
-         │   Tomcat max=50   │             │  + Loom JEP 491)│ │    Netty)    │
+         │   Tomcat max=50   │             │  JDK 25 Loom)   │ │    Netty)    │
          └─────────┬─────────┘             └────────┬────────┘ └──────┬───────┘
                    │                                │                 │
                    └─────────────────┬──────────────┴─────────────────┘
@@ -65,6 +83,7 @@ Los resultados v1 (`results/*.csv`, 22-nov) **no deben usarse para conclusiones*
 | SSE: VT ≈ WebFlux ≈ 5 s, techo por k6 | Modelo cerrado de k6 (VUs/5,5 s) e imagen distinta al código | Modelo abierto, conteo de eventos, duración del stream como métrica primaria |
 | DB-pool: 3 variantes iguales | CPU de Postgres (`ORDER BY RANDOM()`) | Lectura indexada + `pg_sleep(20ms)` → el **pool** es el cuello (≈500 rps teóricos) |
 | Heap “1536 MB” | `JAVA_OPTS` del Dockerfile (`-Xmx256m`) prevalece sobre `JAVA_TOOL_OPTIONS` | Un único `JAVA_OPTS` idéntico (G1, 1 GB, 2 CPU) + flags efectivos registrados |
+| JDK 21 + API en preview (`--enable-preview`), Spring Boot 3.4.1, PG 17, k6 0.56, Prometheus 2, nodos C2 | Stack desactualizado: con JDK 21 los hilos virtuales sí sufren *pinning* en `synchronized` | **JDK 25 LTS**, Boot 4.2, sin preview, PG 18, k6 2.4, Prometheus 3, nodos C4 (ver tabla "Stack") |
 | JFR solo en VT, recursos Burstable, apps compartiendo nodo con k6 | — | Sin JFR, QoS Guaranteed (2 CPU), nodo SUT dedicado (`bench-role=sut`) |
 | 1 ejecución, fases mezcladas | Modelo `ramping-vus` | Escalones `constant-arrival-rate`, N repeticiones aleatorizadas, IC 95% |
 
@@ -158,7 +177,7 @@ El proyecto cuenta con dos conjuntos separados de manifiestos Kubernetes según 
 1. **`k8s/local/` (Para Minikube, Kind o Docker Desktop K8s):**
    * Configurado con recursos reducidos (`250m - 500m` CPU, `256Mi - 512Mi` RAM) para permitir que los 7 microservicios corran cómodamente en una laptop sin saturar la máquina anfitriona.
 2. **`k8s/gcp/` (Para Google Kubernetes Engine en la Nube):**
-   * Configurado para instancias `c2-standard-4`, con nodo dedicado para la app bajo prueba:
+   * Configurado para instancias `c4-standard-4`, con nodo dedicado para la app bajo prueba:
      * **Apps (`app-*`, nodo `bench-role=sut`):** QoS Guaranteed `2000m` / `2048Mi`, JVM idéntica en las 3: `-XX:+UseG1GC -Xms1g -Xmx1g -XX:ActiveProcessorCount=2` (vía `JAVA_OPTS`).
      * **WireMock (nodo infra):** `1000m` request / `2000m` limit, `1536Mi`, respuestas asíncronas, sin request journal.
      * **PostgreSQL (nodo infra):** `500m` / `1000m`, `1024Mi`, `max_connections=200`.
@@ -167,8 +186,8 @@ El proyecto cuenta con dos conjuntos separados de manifiestos Kubernetes según 
 
 ### Manifiestos incluidos en cada directorio:
 - `00-namespace.yaml`: Namespace dedicado `benchmark`.
-- `01-postgres.yaml`: PostgreSQL 17 con `init.sql` precargado (1,000 registros).
-- `02-wiremock.yaml`: WireMock 3.10 con los mocks downstream preconfigurados.
+- `01-postgres.yaml`: PostgreSQL 18.7 con `init.sql` precargado (1,000 registros).
+- `02-wiremock.yaml`: WireMock 3.13.2 con los mocks downstream preconfigurados.
 - `03-monitoring.yaml`: Prometheus + Grafana con dashboards de métricas preconfigurados.
 - `app-mvc-platform.yaml`, `app-mvc-virtual.yaml`, `app-webflux.yaml`: Despliegues de las aplicaciones bajo prueba.
 
@@ -223,7 +242,8 @@ Para realizar pruebas de rendimiento en condiciones de producción sin el ruido 
 
 ### Arquitectura en GCP:
 - **GKE Standard (Zonal `us-central1-a`):** Control total de CPU/RAM física sin el redimensionamiento dinámico opaco de Autopilot, y sin variabilidad de red inter-zona.
-- **Node Pool Dedicado (`c2-standard-4`):** Instancias *Compute-Optimized* con 3.8 GHz all-core turbo. Garantizan núcleos físicos dedicados y eliminan el estrangulamiento por *noisy neighbors* en hipervisores compartidos.
+- **Node Pool Dedicado (`c4-standard-4`):** Generación actual (Intel Xeon 6), 4 vCPU / 15 GB, disco de arranque `hyperdisk-balanced` y gVNIC (ambos obligatorios en C4). Alternativa AMD: `c4d-standard-4`.
+- **Congelación de versiones:** exclusión de mantenimiento `NO_UPGRADES` de 30 días (`campaign_freeze_start`), para que GKE no cambie kernel/containerd/kubelet a mitad de la campaña.
 - **VPC Nativa + Cloud NAT:** Nodos privados con salida a internet controlada para descargar imágenes públicas de Docker Hub (PostgreSQL, WireMock, Prometheus, Grafana).
 - **Google Artifact Registry:** Repositorio privado Docker (`benchmark-images`) para las imágenes de los microservicios.
 
@@ -238,8 +258,8 @@ Para realizar pruebas de rendimiento en condiciones de producción sin el ruido 
 | Recurso | Especificación | Costo Estimado |
 |:---|:---|:---:|
 | **GKE Control Plane** | Tarifa de gestión de GKE | **$0.00 / mes\*** |
-| **2 Nodos `c2-standard-4`** | 8 vCPUs (3.8 GHz turbo) + 32 GB RAM total | **~$0.42 USD / hora** |
-| **Almacenamiento (Discos SSD)** | 2 x 50 GB `pd-ssd` (100 GB total) | **~$0.02 USD / hora** |
+| **2 Nodos `c4-standard-4`** | 8 vCPUs (Intel Xeon 6) + 30 GB RAM total | **~$0.40–0.45 USD / hora** (verificar en la calculadora de GCP) |
+| **Almacenamiento** | 2 x 50 GB `hyperdisk-balanced` (100 GB total) | **~$0.02 USD / hora** |
 | **Cloud NAT + Router** | Gateway de salida a internet | **~$0.01 USD / hora** |
 | **Artifact Registry** | Repositorio Docker (~600 MB) | **<$0.01 USD** |
 | **TOTAL ESTIMADO POR HORA** | **Toda la infraestructura activa corriendo tests** | **~$0.45 - $0.50 USD / hora** |
@@ -288,8 +308,10 @@ project_id   = "tu-gcp-project-id"
 region       = "us-central1"
 zone         = "us-central1-a"
 cluster_name = "benchmark-gke"
-machine_type = "c2-standard-4"
+machine_type = "c4-standard-4"
+disk_type    = "hyperdisk-balanced"
 node_count   = 2
+campaign_freeze_start = "2026-11-23T00:00:00Z"   # inicio de la congelación de 30 días
 ```
 Aplica la configuración:
 ```powershell
@@ -427,15 +449,20 @@ Los gráficos se exportarán a `results/charts/*.png`.
 
 En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en vivo:
 
-### 1. Pinning de Hilos (`/api/demo/pinning`)
-- En JDK 21 (versión usada en este benchmark), bloquear un hilo virtual dentro de un bloque `synchronized` **pinea el carrier thread**, impidiendo que otros virtual threads lo usen. Esto afecta bibliotecas como HikariCP y el driver JDBC de PostgreSQL que internamente usan `synchronized`.
-- En **JDK 24+ (JEP 491)**, `synchronized` fue rediseñado en la JVM para soportar *unmount* de virtual threads, eliminando casi todos los casos de pinning. **Para obtener resultados representativos del estado actual de la tecnología, se recomienda ejecutar este benchmark en JDK 24+.**
-- Ejecuta con `-Djdk.tracePinnedThreads=full` para visualizarlo.
+### 1. Pinning de Hilos (`/api/demo/pinning?mode=synchronized|reentrantlock&threads=64&sleepMs=200`)
+- Lanza N hilos virtuales que duermen **dentro de un `synchronized`**, cada uno con su propio lock.
+- Con JDK ≤ 23 cada hilo fijaba (*pin*) su carrier: el tiempo total crecía a ≈ `ceil(N / carriers) × sleepMs`.
+- En **JDK 25 (JEP 491)** ya no se fija. Resultado medido con 2 carriers y 64 hilos: `wallMs=218` frente a `wallMsIfPinned=6400`, es decir, **NOT pinned**.
+- El pinning **se mide** en todas las variantes con la métrica Micrometer `jvm.threads.virtual.pinned` (basada en JFR). El flag `-Djdk.tracePinnedThreads` se eliminó en JDK 24.
 
-### 2. ThreadLocal Leak & Memory Overhead (`/api/demo/threadlocal`)
-- Un pool tradicional de 200 hilos con un `ThreadLocal` de 1MB consume 200MB.
-- Con 100,000 virtual threads, el mismo código intentaría alojar 100GB, provocando un rápido OutOfMemoryError.
-- **Solución recomendada:** Adoptar `ScopedValue` (JEP 446 / 481).
+### 2. ThreadLocal a escala Loom (`/api/demo/threadlocal`)
+- Un pool tradicional de 200 hilos con un `ThreadLocal` de 1 MB consume 200 MB.
+- Con 100.000 hilos virtuales, el mismo código intentaría reservar 100 GB.
+
+### 3. ScopedValue (`/api/demo/scopedvalue`)
+- **Final en JDK 25 (JEP 506)**: valor inmutable con vida limitada al ámbito de la llamada, el sustituto recomendado de `ThreadLocal`.
+
+> `StructuredTaskScope` sigue en **preview** en JDK 25 (nueva API `StructuredTaskScope.open()` / `Joiner`), por lo que no forma parte del código medido. Si se muestra en la charla, debe presentarse como "hacia dónde va Loom".
 
 ---
 
