@@ -1,0 +1,51 @@
+# ==============================================================================
+# Cloud Build: compile (JDK 25 + Maven 3.9.16) AND build/push the 3 images
+# entirely inside GCP. Only the source code (~100 KB) is uploaded from your
+# machine; base images and Maven dependencies are downloaded on Google's network.
+#
+# Usage (normally via scripts\push-images-gke.ps1 -UseCloudBuild):
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REGISTRY=us-central1-docker.pkg.dev/<PROJECT>/benchmark-images,_TAG=<git-sha>
+# ==============================================================================
+substitutions:
+  _REGISTRY: us-central1-docker.pkg.dev/${PROJECT_ID}/benchmark-images
+  _TAG: manual
+
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  # 1. Compile the 3 fat JARs (same JDK/Maven as local: Temurin 25 + Maven 3.9.16).
+  - id: maven-package
+    name: maven:3.9.16-eclipse-temurin-25-noble
+    entrypoint: mvn
+    args: ["-q", "-B", "clean", "package", "-DskipTests"]
+
+  # 2. Build the 3 layered images in parallel (each step waits only for maven-package).
+  - id: build-mvc-platform
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["maven-package"]
+    args: ["build", "-t", "${_REGISTRY}/benchmark-mvc-platform:${_TAG}",
+           "-t", "${_REGISTRY}/benchmark-mvc-platform:latest", "app-mvc-platform"]
+  - id: build-mvc-virtual
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["maven-package"]
+    args: ["build", "-t", "${_REGISTRY}/benchmark-mvc-virtual:${_TAG}",
+           "-t", "${_REGISTRY}/benchmark-mvc-virtual:latest", "app-mvc-virtual"]
+  - id: build-webflux
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["maven-package"]
+    args: ["build", "-t", "${_REGISTRY}/benchmark-webflux:${_TAG}",
+           "-t", "${_REGISTRY}/benchmark-webflux:latest", "app-webflux"]
+
+# 3. Push all tags (Cloud Build pushes after every step succeeded).
+images:
+  - ${_REGISTRY}/benchmark-mvc-platform:${_TAG}
+  - ${_REGISTRY}/benchmark-mvc-platform:latest
+  - ${_REGISTRY}/benchmark-mvc-virtual:${_TAG}
+  - ${_REGISTRY}/benchmark-mvc-virtual:latest
+  - ${_REGISTRY}/benchmark-webflux:${_TAG}
+  - ${_REGISTRY}/benchmark-webflux:latest
+
+timeout: 1200s

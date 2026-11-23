@@ -57,15 +57,6 @@ if (-not $UseCloudBuild) {
     Invoke-Checked "enable Cloud Build API" { gcloud services enable cloudbuild.googleapis.com --project $ProjectId }
 }
 
-# 1. Compile all JARs with the project's Maven wrapper (Maven 3.9.16) and JDK 25.
-$jdk25 = Join-Path $RootDir "tools\jdk25.home"
-if (Test-Path $jdk25) {
-    $env:JAVA_HOME = (Get-Content $jdk25).Trim()
-    $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-}
-Write-Host "Building JARs (mvnw, JDK: $env:JAVA_HOME)..." -ForegroundColor Yellow
-Invoke-Checked "maven package" { & "$RootDir\mvnw.cmd" -q -B clean package -DskipTests }
-
 $Variants = @("mvc-platform", "mvc-virtual", "webflux")
 
 # Immutable tag = git short SHA (+ "-dirty" if the tree has uncommitted changes),
@@ -74,22 +65,36 @@ $sha = ((& git rev-parse --short HEAD) | Out-String).Trim()
 if (((& git status --porcelain) | Out-String).Trim()) { $sha = "$sha-dirty" }
 Write-Host "Image tag: $sha" -ForegroundColor Cyan
 
-foreach ($v in $Variants) {
-    $remoteTag = "${RegistryUrl}/benchmark-${v}:${sha}"
-    $remoteLatest = "${RegistryUrl}/benchmark-${v}:latest"
-    Write-Host ""
-    Write-Host "Building + pushing $remoteTag ..." -ForegroundColor Green
+$sw = [Diagnostics.Stopwatch]::StartNew()
+if ($UseCloudBuild) {
+    # Compile + build + push entirely inside GCP (see cloudbuild.yaml). Only the
+    # source (~75 KB, filtered by .gcloudignore) leaves this machine.
+    Write-Host "Submitting to Cloud Build (compile + 3 images in parallel)..." -ForegroundColor Green
+    Invoke-Checked "cloud build" {
+        gcloud builds submit . --config cloudbuild.yaml --project $ProjectId --region $Region `
+            --substitutions "_REGISTRY=$RegistryUrl,_TAG=$sha" --quiet
+    }
+} else {
+    # 1. Compile all JARs with the project's Maven wrapper (Maven 3.9.16) and JDK 25.
+    $jdk25 = Join-Path $RootDir "tools\jdk25.home"
+    if (Test-Path $jdk25) {
+        $env:JAVA_HOME = (Get-Content $jdk25).Trim()
+        $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+    }
+    Write-Host "Building JARs (mvnw, JDK: $env:JAVA_HOME)..." -ForegroundColor Yellow
+    Invoke-Checked "maven package" { & "$RootDir\mvnw.cmd" -q -B clean package -DskipTests }
 
-    if ($UseCloudBuild) {
-        # Uploads app-<v>/ (Dockerfile + target/*.jar), builds remotely, pushes the tag.
-        Invoke-Checked "cloud build $v" { gcloud builds submit "app-$v" --tag $remoteTag --project $ProjectId --region $Region --quiet }
-        Invoke-Checked "tag latest $v" { gcloud artifacts docker tags add $remoteTag $remoteLatest --quiet }
-    } else {
+    foreach ($v in $Variants) {
+        $remoteTag = "${RegistryUrl}/benchmark-${v}:${sha}"
+        $remoteLatest = "${RegistryUrl}/benchmark-${v}:latest"
+        Write-Host ""
+        Write-Host "Building + pushing $remoteTag ..." -ForegroundColor Green
         Invoke-Checked "docker build $v" { docker build -t $remoteTag -t $remoteLatest "app-$v" }
         Invoke-Checked "docker push $v"  { docker push $remoteTag }
         Invoke-Checked "docker push $v latest" { docker push $remoteLatest }
     }
 }
+Write-Host ("Build + push took {0:mm\:ss}" -f $sw.Elapsed) -ForegroundColor Cyan
 
 # 2. Verify the tags really exist in Artifact Registry (do not trust the build output).
 Write-Host ""

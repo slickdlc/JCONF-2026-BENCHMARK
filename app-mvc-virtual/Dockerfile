@@ -1,7 +1,21 @@
-# JDK 25 LTS, pinned patch release (Temurin 25.0.5.1+2) for reproducibility.
+# syntax=docker/dockerfile:1
+# Layered Spring Boot image (JDK 25 LTS, pinned patch release).
+# The fat JAR is split into layers ordered by change frequency, so a code change
+# only re-uploads the tiny 'application' layer (~40 KB) instead of the 54 MB JAR:
+#   dependencies (~54 MB, changes only when pom.xml changes) -> pushed once
+#   spring-boot-loader, snapshot-dependencies -> rarely change
+#   application (BOOT-INF/classes)            -> changes on every commit
+FROM eclipse-temurin:25.0.5.1_2-jre-noble AS extract
+WORKDIR /build
+COPY target/*.jar app.jar
+RUN java -Djarmode=tools -jar app.jar extract --layers --destination extracted
+
 FROM eclipse-temurin:25.0.5.1_2-jre-noble
 WORKDIR /app
-COPY target/*.jar app.jar
+COPY --from=extract /build/extracted/dependencies/ ./
+COPY --from=extract /build/extracted/spring-boot-loader/ ./
+COPY --from=extract /build/extracted/snapshot-dependencies/ ./
+COPY --from=extract /build/extracted/application/ ./
 EXPOSE 8082
 
 # JVM flags MUST be identical across the 3 variants; override JAVA_OPTS from

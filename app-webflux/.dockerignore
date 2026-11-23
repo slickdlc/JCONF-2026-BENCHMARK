@@ -1,0 +1,3 @@
+# Build context = only the executable JAR (keeps context transfer minimal)
+*
+!target/*.jar

@@ -1,0 +1,12 @@
+# Upload ONLY what Cloud Build needs to compile + build images (~100 KB).
+# Everything else (results/ ~2.7 GB, tools/ JDK+k6, terraform/, .git) stays local.
+*
+!cloudbuild.yaml
+!pom.xml
+!app-mvc-platform/
+!app-mvc-platform/**
+!app-mvc-virtual/
+!app-mvc-virtual/**
+!app-webflux/
+!app-webflux/**
+app-*/target/
