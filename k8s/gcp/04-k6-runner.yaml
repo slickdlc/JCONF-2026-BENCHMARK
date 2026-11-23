@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k6-runner
+  namespace: benchmark
+  labels:
+    app: k6-runner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k6-runner
+  template:
+    metadata:
+      labels:
+        app: k6-runner
+    spec:
+      containers:
+      - name: k6
+        image: grafana/k6:0.56.0
+        command: ["sh", "-c", "mkdir -p /results && tail -f /dev/null"]
+        resources:
+          requests:
+            cpu: 500m
+            memory: 512Mi
+          limits:
+            cpu: 2000m
+            memory: 2048Mi
+        volumeMounts:
+        - name: scripts
+          mountPath: /load-tests
+        - name: results
+          mountPath: /results
+      volumes:
+      - name: scripts
+        configMap:
+          name: k6-scripts
+      - name: results
+        emptyDir: {}
+

@@ -14,9 +14,17 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 ENGINE="docker"
-if [[ "${1:-}" == "--k8s" || "${1:-}" == "k8s" ]]; then
-  ENGINE="k8s"
-fi
+TARGET="local"
+
+for arg in "$@"; do
+  if [[ "$arg" == "--k8s" || "$arg" == "-k8s" || "$arg" == "k8s" ]]; then
+    ENGINE="k8s"
+  fi
+  if [[ "$arg" == "--gcp" || "$arg" == "-gcp" || "$arg" == "gcp" ]]; then
+    TARGET="gcp"
+    ENGINE="k8s"
+  fi
+done
 
 SCENARIOS=("io-bound" "cpu-bound" "db-pool" "streaming-sse")
 PROFILES=("mvc-platform" "mvc-virtual" "webflux")
@@ -24,46 +32,57 @@ PORTS=(8081 8082 8083)
 
 mkdir -p results
 
+LOAD_TESTS_DIR="load-tests/${TARGET}"
+
 echo "=========================================================="
 echo " Starting Full Benchmark Suite"
-echo " Engine:    $ENGINE"
-echo " Date:      $(date)"
-echo " Profiles:  ${PROFILES[*]}"
-echo " Scenarios: ${SCENARIOS[*]}"
+echo " Engine:      $ENGINE"
+echo " Target Env:  $TARGET ($LOAD_TESTS_DIR)"
+echo " Date:        $(date)"
+echo " Profiles:    ${PROFILES[*]}"
+echo " Scenarios:   ${SCENARIOS[*]}"
 echo "=========================================================="
 
-# 0. Maven build
-echo "Verifying Maven builds..."
-mvn package -DskipTests -q
+# 0. Maven build (only needed for local execution)
+if [[ "$TARGET" == "local" ]]; then
+  echo "Verifying Maven builds..."
+  mvn package -DskipTests -q
+fi
 
 # 1. Base infrastructure setup
 if [[ "$ENGINE" == "k8s" ]]; then
   command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required for k8s engine"; exit 1; }
 
-  IS_MINIKUBE=false
-  if command -v minikube >/dev/null 2>&1 && minikube status 2>/dev/null | grep -q "Running"; then
-    IS_MINIKUBE=true
-  fi
-
-  for PROFILE in "${PROFILES[@]}"; do
-    IMG="benchmark-${PROFILE}:latest"
-    echo "Building Docker image: $IMG..."
-    docker build -t "$IMG" "app-${PROFILE}"
-    if [[ "$IS_MINIKUBE" == "true" ]]; then
-      echo "Loading $IMG into Minikube..."
-      minikube image load "$IMG"
+  if [[ "$TARGET" == "local" ]]; then
+    IS_MINIKUBE=false
+    if command -v minikube >/dev/null 2>&1 && minikube status 2>/dev/null | grep -q "Running"; then
+      IS_MINIKUBE=true
     fi
-  done
 
-  echo "Deploying shared infrastructure to Kubernetes..."
-  kubectl apply -f k8s/00-namespace.yaml
-  kubectl apply -f k8s/01-postgres.yaml
-  kubectl apply -f k8s/02-wiremock.yaml
-  kubectl apply -f k8s/03-monitoring.yaml
+    for PROFILE in "${PROFILES[@]}"; do
+      IMG="benchmark-${PROFILE}:latest"
+      echo "Building Docker image: $IMG..."
+      docker build -t "$IMG" "app-${PROFILE}"
+      if [[ "$IS_MINIKUBE" == "true" ]]; then
+        echo "Loading $IMG into Minikube..."
+        minikube image load "$IMG"
+      fi
+    done
 
-  echo "Waiting for base infra rollout in K8s..."
-  kubectl rollout status deployment/postgres -n benchmark --timeout=90s
-  kubectl rollout status deployment/wiremock -n benchmark --timeout=90s
+    echo "Deploying shared infrastructure to Kubernetes (k8s/local)..."
+    kubectl apply -f k8s/local/00-namespace.yaml
+    kubectl apply -f k8s/local/01-postgres.yaml
+    kubectl apply -f k8s/local/02-wiremock.yaml
+    kubectl apply -f k8s/local/03-monitoring.yaml
+
+    echo "Waiting for base infra rollout in K8s..."
+    kubectl rollout status deployment/postgres -n benchmark --timeout=90s
+    kubectl rollout status deployment/wiremock -n benchmark --timeout=90s
+  else
+    echo "Running tests against GKE cluster using isolated in-cluster runner (k6-runner)..."
+    bash "${SCRIPT_DIR}/run-incluster-benchmarks.sh"
+    exit 0
+  fi
 else
   echo "Starting shared infrastructure (wiremock, postgres, monitoring)..."
   docker compose up -d wiremock postgres prometheus grafana
@@ -85,8 +104,8 @@ for i in "${!PROFILES[@]}"; do
   echo "----------------------------------------------------------"
 
   if [[ "$ENGINE" == "k8s" ]]; then
-    echo "Deploying $APP_CONTAINER to Kubernetes..."
-    kubectl apply -f "k8s/app-${PROFILE}.yaml"
+    echo "Deploying $APP_CONTAINER to Kubernetes (k8s/local)..."
+    kubectl apply -f "k8s/local/app-${PROFILE}.yaml"
     kubectl rollout status "deployment/app-${PROFILE}" -n benchmark --timeout=120s
 
     echo "Forwarding svc/app-${PROFILE} to localhost:$PORT..."
@@ -136,8 +155,9 @@ for i in "${!PROFILES[@]}"; do
         --env TARGET_URL="http://localhost:$PORT" \
         --out json="$JSON_OUT" \
         --out csv="$CSV_OUT" \
-        "load-tests/scenario-${SCENARIO}.js"
+        "${LOAD_TESTS_DIR}/scenario-${SCENARIO}.js"
     else
+      K6_SCRIPT="/load-tests/${TARGET}/scenario-${SCENARIO}.js"
       if [[ "$ENGINE" == "k8s" ]]; then
         docker run --rm \
           --add-host=host.docker.internal:host-gateway \
@@ -147,7 +167,7 @@ for i in "${!PROFILES[@]}"; do
           --env TARGET_URL="http://host.docker.internal:${PORT}" \
           --out json="/results/${SCENARIO}-${PROFILE}.json" \
           --out csv="/results/${SCENARIO}-${PROFILE}.csv" \
-          "/load-tests/scenario-${SCENARIO}.js"
+          "$K6_SCRIPT"
       else
         docker run --rm \
           --network 2026-11-22-slides_default \
@@ -157,7 +177,7 @@ for i in "${!PROFILES[@]}"; do
           --env TARGET_URL="http://app-${PROFILE}:${PORT}" \
           --out json="/results/${SCENARIO}-${PROFILE}.json" \
           --out csv="/results/${SCENARIO}-${PROFILE}.csv" \
-          "/load-tests/scenario-${SCENARIO}.js"
+          "$K6_SCRIPT"
       fi
     fi
 
@@ -171,8 +191,10 @@ for i in "${!PROFILES[@]}"; do
   fi
 
   if [[ "$ENGINE" == "k8s" ]]; then
-    echo "Tearing down app-${PROFILE} from K8s..."
-    kubectl delete -f "k8s/app-${PROFILE}.yaml" --ignore-not-found=true >/dev/null 2>&1 || true
+    if [[ "$TARGET" == "local" ]]; then
+      echo "Tearing down app-${PROFILE} from K8s..."
+      kubectl delete -f "k8s/local/app-${PROFILE}.yaml" --ignore-not-found=true >/dev/null 2>&1 || true
+    fi
   else
     echo "Stopping container $APP_CONTAINER..."
     docker compose --profile "$PROFILE" stop "$APP_CONTAINER"

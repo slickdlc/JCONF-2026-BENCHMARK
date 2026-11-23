@@ -97,18 +97,22 @@ public class BenchmarkController {
 
     // ─────────────────────────────────────────────
     // Scenario 4: SSE Streaming (native backpressure)
-    // This is where WebFlux truly shines
+    // This is where WebFlux truly shines:
+    //   - Demand-driven: events only produced when client signals readiness
+    //   - onBackpressureDrop: gracefully discards if client is too slow
+    //   - 1ms interval with ~512B payload to match MVC variants
     // ─────────────────────────────────────────────
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> stream() {
-        return Flux.interval(Duration.ofMillis(10))
-                .take(500)
+        return Flux.interval(Duration.ofMillis(1))
+                .take(1000)
                 .onBackpressureDrop(dropped ->
                         System.out.println("Dropped due to backpressure: " + dropped))
                 .map(seq -> ServerSentEvent.<String>builder()
                         .id(String.valueOf(seq))
                         .event("message")
-                        .data("chunk-" + seq + "-" + System.currentTimeMillis())
+                        .data("chunk-" + seq + "-" + System.currentTimeMillis()
+                                + "-" + "X".repeat(400))
                         .build());
     }
 

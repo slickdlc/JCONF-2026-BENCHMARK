@@ -23,10 +23,10 @@ echo " Deploying Benchmark Infrastructure to Kubernetes"
 echo " Namespace: benchmark"
 echo "=========================================================="
 
-kubectl apply -f k8s/00-namespace.yaml
-kubectl apply -f k8s/01-postgres.yaml
-kubectl apply -f k8s/02-wiremock.yaml
-kubectl apply -f k8s/03-monitoring.yaml
+kubectl apply -f k8s/local/00-namespace.yaml
+kubectl apply -f k8s/local/01-postgres.yaml
+kubectl apply -f k8s/local/02-wiremock.yaml
+kubectl apply -f k8s/local/03-monitoring.yaml
 
 echo "Waiting for PostgreSQL to be ready..."
 kubectl rollout status deployment/postgres -n benchmark --timeout=90s

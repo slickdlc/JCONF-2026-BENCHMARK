@@ -14,10 +14,17 @@ cd "$ROOT_DIR"
 PROFILE="${1:-mvc-platform}"
 SCENARIO="${2:-io-bound}"
 ENGINE="${3:-docker}"
+TARGET="local"
 
-if [[ "${PROFILE:-}" == "--k8s" || "${SCENARIO:-}" == "--k8s" || "${ENGINE:-}" == "--k8s" || "${4:-}" == "--k8s" ]]; then
-  ENGINE="k8s"
-fi
+for arg in "$@"; do
+  if [[ "$arg" == "--k8s" || "$arg" == "-k8s" ]]; then
+    ENGINE="k8s"
+  fi
+  if [[ "$arg" == "--gcp" || "$arg" == "-gcp" ]]; then
+    TARGET="gcp"
+    ENGINE="k8s"
+  fi
+done
 
 case "$PROFILE" in
   mvc-platform) PORT=8081 ;;
@@ -26,18 +33,23 @@ case "$PROFILE" in
   *) echo "Unknown profile: $PROFILE. Options: mvc-platform, mvc-virtual, webflux"; exit 1 ;;
 esac
 
+LOAD_TESTS_DIR="load-tests/${TARGET}"
+
 echo "=========================================================="
 echo " Running Single Benchmark Scenario"
-echo " Profile:  $PROFILE (Port: $PORT)"
-echo " Scenario: $SCENARIO"
-echo " Engine:   $ENGINE"
+echo " Profile:     $PROFILE (Port: $PORT)"
+echo " Scenario:    $SCENARIO"
+echo " Target Env:  $TARGET ($LOAD_TESTS_DIR)"
+echo " Engine:      $ENGINE"
 echo "=========================================================="
 
-# 1. Build JAR if not present
-TARGET_JAR="app-${PROFILE}/target/app-${PROFILE}-1.0.0-SNAPSHOT.jar"
-if [[ ! -f "$TARGET_JAR" ]]; then
-  echo "Building JAR for $PROFILE with Maven..."
-  mvn package -DskipTests -pl "app-${PROFILE}" -am -q
+# 1. Build JAR if not present (only in local)
+if [[ "$TARGET" == "local" ]]; then
+  TARGET_JAR="app-${PROFILE}/target/app-${PROFILE}-1.0.0-SNAPSHOT.jar"
+  if [[ ! -f "$TARGET_JAR" ]]; then
+    echo "Building JAR for $PROFILE with Maven..."
+    mvn package -DskipTests -pl "app-${PROFILE}" -am -q
+  fi
 fi
 
 PF_PID=""
@@ -52,28 +64,32 @@ trap cleanup EXIT
 if [[ "$ENGINE" == "k8s" ]]; then
   command -v kubectl >/dev/null 2>&1 || { echo "kubectl is required for k8s engine"; exit 1; }
 
-  IMAGE_NAME="benchmark-${PROFILE}:latest"
-  echo "Building Docker image: $IMAGE_NAME..."
-  docker build -t "$IMAGE_NAME" "app-${PROFILE}"
+  if [[ "$TARGET" == "local" ]]; then
+    IMAGE_NAME="benchmark-${PROFILE}:latest"
+    echo "Building Docker image: $IMAGE_NAME..."
+    docker build -t "$IMAGE_NAME" "app-${PROFILE}"
 
-  if command -v minikube >/dev/null 2>&1 && minikube status 2>/dev/null | grep -q "Running"; then
-    echo "Minikube detected. Loading $IMAGE_NAME into Minikube cluster..."
-    minikube image load "$IMAGE_NAME"
+    if command -v minikube >/dev/null 2>&1 && minikube status 2>/dev/null | grep -q "Running"; then
+      echo "Minikube detected. Loading $IMAGE_NAME into Minikube cluster..."
+      minikube image load "$IMAGE_NAME"
+    fi
+
+    echo "Deploying K8s base infrastructure (k8s/local)..."
+    kubectl apply -f k8s/local/00-namespace.yaml
+    kubectl apply -f k8s/local/01-postgres.yaml
+    kubectl apply -f k8s/local/02-wiremock.yaml
+    kubectl apply -f k8s/local/03-monitoring.yaml
+
+    echo "Waiting for base infra rollout..."
+    kubectl rollout status deployment/postgres -n benchmark --timeout=60s
+    kubectl rollout status deployment/wiremock -n benchmark --timeout=60s
+
+    echo "Deploying app-${PROFILE} to K8s (k8s/local)..."
+    kubectl apply -f "k8s/local/app-${PROFILE}.yaml"
+    kubectl rollout status "deployment/app-${PROFILE}" -n benchmark --timeout=120s
+  else
+    echo "Connecting to existing app-${PROFILE} on GKE cluster..."
   fi
-
-  echo "Deploying K8s base infrastructure..."
-  kubectl apply -f k8s/00-namespace.yaml
-  kubectl apply -f k8s/01-postgres.yaml
-  kubectl apply -f k8s/02-wiremock.yaml
-  kubectl apply -f k8s/03-monitoring.yaml
-
-  echo "Waiting for base infra rollout..."
-  kubectl rollout status deployment/postgres -n benchmark --timeout=60s
-  kubectl rollout status deployment/wiremock -n benchmark --timeout=60s
-
-  echo "Deploying app-${PROFILE} to K8s..."
-  kubectl apply -f "k8s/app-${PROFILE}.yaml"
-  kubectl rollout status "deployment/app-${PROFILE}" -n benchmark --timeout=120s
 
   echo "Port-forwarding svc/app-${PROFILE} to localhost:$PORT..."
   kubectl port-forward -n benchmark "svc/app-${PROFILE}" "${PORT}:${PORT}" >/dev/null 2>&1 &
@@ -114,8 +130,9 @@ if command -v k6 >/dev/null 2>&1; then
     --env TARGET_URL="http://localhost:$PORT" \
     --out json="$JSON_OUT" \
     --out csv="$CSV_OUT" \
-    "load-tests/scenario-${SCENARIO}.js"
+    "${LOAD_TESTS_DIR}/scenario-${SCENARIO}.js"
 else
+  K6_SCRIPT="/load-tests/${TARGET}/scenario-${SCENARIO}.js"
   if [[ "$ENGINE" == "k8s" ]]; then
     docker run --rm \
       --add-host=host.docker.internal:host-gateway \
@@ -125,7 +142,7 @@ else
       --env TARGET_URL="http://host.docker.internal:${PORT}" \
       --out json="/results/${SCENARIO}-${PROFILE}.json" \
       --out csv="/results/${SCENARIO}-${PROFILE}.csv" \
-      "/load-tests/scenario-${SCENARIO}.js"
+      "$K6_SCRIPT"
   else
     docker run --rm \
       --network 2026-11-22-slides_default \
@@ -135,7 +152,7 @@ else
       --env TARGET_URL="http://app-${PROFILE}:${PORT}" \
       --out json="/results/${SCENARIO}-${PROFILE}.json" \
       --out csv="/results/${SCENARIO}-${PROFILE}.csv" \
-      "/load-tests/scenario-${SCENARIO}.js"
+      "$K6_SCRIPT"
   fi
 fi
 

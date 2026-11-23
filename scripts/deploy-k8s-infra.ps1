@@ -26,10 +26,10 @@ Write-Host " Deploying Benchmark Infrastructure to Kubernetes" -ForegroundColor 
 Write-Host " Namespace: benchmark" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-kubectl apply -f k8s/00-namespace.yaml
-kubectl apply -f k8s/01-postgres.yaml
-kubectl apply -f k8s/02-wiremock.yaml
-kubectl apply -f k8s/03-monitoring.yaml
+kubectl apply -f k8s/local/00-namespace.yaml
+kubectl apply -f k8s/local/01-postgres.yaml
+kubectl apply -f k8s/local/02-wiremock.yaml
+kubectl apply -f k8s/local/03-monitoring.yaml
 
 Write-Host "Waiting for PostgreSQL to be ready..." -ForegroundColor Yellow
 kubectl rollout status deployment/postgres -n benchmark --timeout=90s

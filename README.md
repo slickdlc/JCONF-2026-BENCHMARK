@@ -9,8 +9,8 @@
 
 Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de recursos las 3 arquitecturas de concurrencia líderes en el ecosistema Java / Spring Boot:
 
-1. **`app-mvc-platform`**: Spring Boot MVC tradicional con pool de Platform Threads (Tomcat por defecto con 200 hilos del sistema operativo).
-2. **`app-mvc-virtual`**: Spring Boot MVC impulsado por **Virtual Threads (Project Loom)** con Structured Concurrency (`StructuredTaskScope`).
+1. **`app-mvc-platform`**: Spring Boot MVC tradicional con pool de Platform Threads (Tomcat configurado a 50 hilos del sistema operativo).
+2. **`app-mvc-virtual`**: Spring Boot MVC impulsado por **Virtual Threads (Project Loom)** con Structured Concurrency (`StructuredTaskScope`, JEP 480 — Preview en JDK 21, requiere `--enable-preview`).
 3. **`app-webflux`**: Spring Boot WebFlux totalmente no bloqueante con Netty, Project Reactor (`Mono`/`Flux`) y R2DBC.
 
 ---
@@ -55,12 +55,16 @@ Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de
 
 ## 🎯 Escenarios de Prueba (k6)
 
-| Escenario | Endpoint | Tipo de Carga | Qué se Evalúa |
-|:---|:---|:---|:---|
-| **1. I/O-Bound** | `/api/aggregate` | 3 llamadas HTTP downstream concurrentes (100ms, 200ms, 300ms) | Capacidad de paralelizar I/O sin saturar hilos del SO ni acumular latencia en cola. |
-| **2. CPU-Bound** | `/api/compute` | 10,000 iteraciones de SHA-256 por petición | Demuestra que en CPU intensiva ningún modelo hace magia: la CPU física es el límite. |
-| **3. DB Connection Pool** | `/api/db-read` | Consultas PostgreSQL con pool acotado (HikariCP / R2DBC max = 20) | Revela el "efecto embudo": cómo miles de virtual threads esperan conexiones en HikariCP. |
-| **4. Streaming & SSE** | `/api/stream` | Emisión continua de 500 eventos por conexión | Comportamiento con clientes lentos y retención de backpressure nativo. |
+La suite cuenta con dos niveles de intensidad según el objetivo:
+* **`load-tests/local/` (Smoke test rápido ~50s, 30–80 VUs):** Diseñado para verificar el pipeline en tu laptop sin sobrecalentar el hardware.
+* **`load-tests/gcp/` (Benchmark formal de producción 3 a 3.5 min, 150–200 VUs):** Diseñado para GKE. Incluye 30s de calentamiento para el compilador JIT C2, 60s de estado estacionario (*steady-state*), 90s de saturación extrema y 30s de cooldown/recolección ZGC.
+
+| Escenario | Endpoint | Local (Duración / VUs) | GCP Cloud (Duración / VUs) | Qué se Evalúa |
+|:---|:---|:---:|:---:|:---|
+| **1. I/O-Bound** | `/api/aggregate` | 50s / 80 VUs | **210s (3.5 min) / 200 VUs** | 3 llamadas downstream concurrentes (600 req/s hacia WireMock). Evalúa cómo Platform Threads colapsa al agotar su pool mientras Loom y WebFlux escalan. |
+| **2. CPU-Bound** | `/api/compute` | 45s / 30 VUs | **180s (3.0 min) / 60 VUs** | 10,000 iteraciones SHA-256 por petición. Demuestra que con 2 vCPUs dedicados ningún modelo supera la capacidad de procesamiento del silicio físico. |
+| **3. DB Connection Pool** | `/api/db-read` | 45s / 40 VUs | **210s (3.5 min) / 150 VUs** | Consultas PostgreSQL con pool acotado (HikariCP / R2DBC max = 10). Revela el efecto embudo: miles de virtual threads esperando en el pool de conexiones. Para mitigar este problema en producción se recomienda aplicar el **patrón Semaphore** como bulkhead de admisión. |
+| **4. Streaming & SSE** | `/api/stream` | 45s / 40 VUs | **210s (3.5 min) / 180 VUs** | Retención de 180 conexiones simultáneas de streaming. Evidencia la falta de backpressure de `SseEmitter` en Loom frente al modelo reactivo de WebFlux. |
 
 ---
 
@@ -316,14 +320,20 @@ kubectl get pods -n benchmark
 > kubectl rollout restart deployment -n benchmark app-mvc-platform app-mvc-virtual app-webflux
 > ```
 
-#### Paso 5: Ejecutar los Benchmarks contra GKE
-Puedes correr escenarios individuales o la suite completa contra el clúster en la nube:
+#### Paso 5: Ejecutar los Benchmarks contra GKE (In-Cluster & Aislado)
+Para eliminar todo sesgo de red WAN y saturación de sockets locales, los benchmarks en GCP se ejecutan mediante un pod dedicado de **k6 dentro del cluster (`k6-runner`)** con **aislamiento estricto de pods** (cada variante se prueba apagando temporalmente las demás a 0 réplicas):
 ```powershell
-# Probar un escenario individual (ej. Virtual Threads en I/O-Bound):
-.\scripts\run-single.ps1 mvc-virtual io-bound -K8s
-
-# O correr la suite completa con aislamiento automático por variante:
-.\scripts\run-all-benchmarks.ps1 -K8s
+# En Windows PowerShell:
+# Ejecuta la suite completa nativa in-cluster (12 tests, 3 a 3.5 min cada uno, ~42 min total):
+.\scripts\run-all-benchmarks.ps1 -Gcp
+# O invocando directamente el runner in-cluster:
+.\scripts\run-incluster-benchmarks.ps1
+```
+```bash
+# En Linux / macOS / Cloud Shell:
+./scripts/run-all-benchmarks.sh --gcp
+# O directamente:
+./scripts/run-incluster-benchmarks.sh
 ```
 
 #### Paso 6: Generar los Gráficos de Resultados
@@ -380,8 +390,8 @@ Los gráficos se exportarán a `results/charts/*.png`.
 En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en vivo:
 
 ### 1. Pinning de Hilos (`/api/demo/pinning`)
-- En JDK 21, bloquear un hilo virtual dentro de un bloque `synchronized` bloquea el carrier thread.
-- En **JDK 24+ (JEP 491)**, `synchronized` fue rediseñado en la JVM para soportar unmount de virtual threads.
+- En JDK 21 (versión usada en este benchmark), bloquear un hilo virtual dentro de un bloque `synchronized` **pinea el carrier thread**, impidiendo que otros virtual threads lo usen. Esto afecta bibliotecas como HikariCP y el driver JDBC de PostgreSQL que internamente usan `synchronized`.
+- En **JDK 24+ (JEP 491)**, `synchronized` fue rediseñado en la JVM para soportar *unmount* de virtual threads, eliminando casi todos los casos de pinning. **Para obtener resultados representativos del estado actual de la tecnología, se recomienda ejecutar este benchmark en JDK 24+.**
 - Ejecuta con `-Djdk.tracePinnedThreads=full` para visualizarlo.
 
 ### 2. ThreadLocal Leak & Memory Overhead (`/api/demo/threadlocal`)
@@ -394,22 +404,24 @@ En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en
 ## 🔍 Explicación Técnica de los Resultados del Benchmark
 
 ### 1. Escenario I/O-Bound (`/api/aggregate`)
-* **Platform Threads:** Colapsa rápidamente cuando las conexiones concurrentes superan el tamaño del pool de Tomcat (por defecto 200). Los nuevos requests entran en la cola de sockets del sistema operativo y los tiempos de respuesta p95/p99 se disparan por contención de hilos.
-* **Virtual Threads vs WebFlux:** Ambos alcanzan un rendimiento prácticamente idéntico. Virtual Threads suspende el hilo virtual en el carrier thread durante el bloqueo I/O de red (`SocketChannel`), mientras WebFlux utiliza el bucle de eventos no bloqueante de Netty.
-* **Veredicto:** **Empate técnico en throughput.** Virtual Threads gana por simplicidad extrema de código, manteniendo el estilo imperativo y stack traces secuenciales.
+* **Platform Threads:** Colapsa rápidamente cuando las conexiones concurrentes superan el tamaño del pool de Tomcat (configurado a 50 hilos). Los nuevos requests entran en la cola de sockets del sistema operativo y los tiempos de respuesta p95/p99 se disparan por contención de hilos.
+* **Virtual Threads vs WebFlux:** Ambos modelos tienen la capacidad teórica de escalar a miles de conexiones concurrentes. Virtual Threads suspende el hilo virtual en el carrier thread durante el bloqueo I/O de red (`SocketChannel`), mientras WebFlux utiliza el bucle de eventos no bloqueante de Netty. La literatura confirma un rendimiento prácticamente idéntico en este escenario.
+* **⚠️ Advertencia de concurrencia descontrolada:** Virtual Threads puede generar una avalancha de requests downstream (efecto *stampede*) al no tener un límite natural de concurrencia como el pool de Platform Threads. Se recomienda aplicar el **patrón Semaphore** o un **Bulkhead** para controlar la concurrencia saliente cuando la infraestructura downstream tiene capacidad finita.
+* **Veredicto:** Empate técnico en throughput cuando la infraestructura downstream está correctamente dimensionada. Virtual Threads gana por simplicidad extrema de código, manteniendo el estilo imperativo y stack traces secuenciales.
 
 ---
 
 ### 2. Escenario CPU-Bound (`/api/compute`)
-* **Comportamiento:** Las tres variantes muestran casi exactamente el mismo rendimiento y throughput.
-* **Razón (Ley de Amdahl):** Cuando una tarea consume 100% CPU física (hashing SHA-256), ningún modelo de concurrencia puede fabricar ciclos de procesamiento adicionales. Un hilo virtual ejecutando cálculo intensivo monopoliza su hilo carrier del sistema operativo sin ceder el control (*unmount*), reduciendo la concurrencia efectiva al número de núcleos físicos del hardware.
-* **Veredicto:** Ni Virtual Threads ni WebFlux ayudan en tareas CPU-intensivas; aquí la solución es paralelismo por GPU/Workers o escalado horizontal.
+* **Comportamiento:** Las tres variantes quedan limitadas por los ciclos físicos de CPU disponibles, como predice la **Ley de Amdahl**. Sin embargo, WebFlux puede exhibir una **ventaja marginal de ~10-20% en throughput** gracias a que `Schedulers.parallel()` limita la concurrencia al número exacto de CPU cores, maximizando la afinidad de caché L1/L2 y minimizando el *context switching*. En contraste, Platform Threads (con pool de 50 hilos sobre 2 vCPUs) y Virtual Threads generan más contención de scheduling.
+* **Razón:** Un hilo virtual ejecutando cálculo intensivo monopoliza su hilo carrier del sistema operativo sin ceder el control (*unmount*), reduciendo la concurrencia efectiva al número de núcleos físicos del hardware. La diferencia marginal de WebFlux se debe a su modelo de scheduler optimizado, no a que procese más instrucciones por ciclo.
+* **Veredicto:** Ningún modelo de concurrencia puede fabricar ciclos de CPU adicionales; la solución para cargas CPU-intensivas es paralelismo por GPU/Workers o escalado horizontal. WebFlux puede mostrar una ligera ventaja por eficiencia de scheduling, pero no es un diferenciador decisivo.
 
 ---
 
 ### 3. Escenario DB-Pool (`/api/db-read`)
-* **Comportamiento:** Aunque Virtual Threads permite crear 10,000 hilos concurrentes instantáneamente, el rendimiento queda limitado por el tamaño máximo del pool de conexiones a la base de datos (ej. HikariCP `maximum-pool-size = 20`).
+* **Comportamiento:** Aunque Virtual Threads permite crear 10,000 hilos concurrentes instantáneamente, el rendimiento queda limitado por el tamaño máximo del pool de conexiones a la base de datos (HikariCP `maximum-pool-size = 10`).
 * **Efecto Embudo:** Los miles de hilos virtuales quedan bloqueados en `HikariPool.getConnection()`. Si bien no consumen memoria del sistema operativo para su pila (solo unos pocos kilobytes en Heap), la base de datos física sigue siendo el único cuello de botella.
+* **Patrón Semaphore (Recomendado en producción):** Para evitar que miles de virtual threads se acumulen en la cola interna de HikariCP, se recomienda anteponer un `java.util.concurrent.Semaphore` como bulkhead de admisión. Esto permite aplicar *fail-fast* o *shed load* antes de llegar al pool de conexiones, protegiendo tanto al pool como a la base de datos.
 * **Veredicto:** Aumentar hilos virtuales no incrementa la capacidad de una base de datos relacional tradicional.
 
 ---

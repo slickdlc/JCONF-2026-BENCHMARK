@@ -32,6 +32,11 @@ override.tf.json
 .terraformrc
 terraform.rc
 
+# ─── Tools & Binaries ───
+tools/
+*.exe
+*.zip
+
 # ─── Java / Maven ───
 **/target/
 **/*.class

@@ -15,17 +15,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.StructuredTaskScope;
 
 /**
  * Benchmark controller for the MVC + Virtual Threads variant.
  *
  * Key differences from the platform-threads version:
- *   - Uses Virtual Thread per task executor (Java 21 GA Loom)
+ *   - Uses Structured Concurrency (StructuredTaskScope, JEP 480) for I/O-bound
  *   - SSE emitter runs on virtual threads (unbounded, lightweight)
- *   - No OS thread pool starvation
+ *   - No OS thread pool starvation — no fixed executor required
  */
 @RestController
 @RequestMapping("/api")
@@ -33,7 +31,6 @@ public class BenchmarkController {
 
     private final DownstreamService downstreamService;
     private final ProductRepository productRepository;
-    private final ExecutorService virtualExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public BenchmarkController(DownstreamService downstreamService,
                                ProductRepository productRepository) {
@@ -43,33 +40,38 @@ public class BenchmarkController {
 
     // ─────────────────────────────────────────────
     // Scenario 1: I/O-bound (3 parallel HTTP calls)
-    // Runs on virtual threads without thread pool limits
+    // Uses StructuredTaskScope.ShutdownOnFailure for structured concurrency:
+    //   - All subtasks run on virtual threads automatically
+    //   - If any subtask fails, the remaining are cancelled
+    //   - Clean stack traces and automatic lifecycle management
     // ─────────────────────────────────────────────
     @GetMapping("/aggregate")
-    public AggregatedResponse aggregate() {
+    public AggregatedResponse aggregate() throws InterruptedException {
         long start = System.currentTimeMillis();
         Thread currentThread = Thread.currentThread();
 
-        CompletableFuture<ServiceResponse> futureA =
-                CompletableFuture.supplyAsync(downstreamService::callServiceA, virtualExecutor);
-        CompletableFuture<ServiceResponse> futureB =
-                CompletableFuture.supplyAsync(downstreamService::callServiceB, virtualExecutor);
-        CompletableFuture<ServiceResponse> futureC =
-                CompletableFuture.supplyAsync(downstreamService::callServiceC, virtualExecutor);
+        try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {
+            var futureA = scope.fork(downstreamService::callServiceA);
+            var futureB = scope.fork(downstreamService::callServiceB);
+            var futureC = scope.fork(downstreamService::callServiceC);
 
-        CompletableFuture.allOf(futureA, futureB, futureC).join();
+            scope.join();           // Wait for all subtasks
+            scope.throwIfFailed();  // Propagate any failure
 
-        List<ServiceResponse> results = List.of(
-                futureA.join(),
-                futureB.join(),
-                futureC.join()
-        );
+            List<ServiceResponse> results = List.of(
+                    futureA.get(),
+                    futureB.get(),
+                    futureC.get()
+            );
 
-        long elapsed = System.currentTimeMillis() - start;
-        String threadInfo = "virtual | " + currentThread.getName()
-                + " | isVirtual=" + currentThread.isVirtual();
+            long elapsed = System.currentTimeMillis() - start;
+            String threadInfo = "virtual+structured | " + currentThread.getName()
+                    + " | isVirtual=" + currentThread.isVirtual();
 
-        return new AggregatedResponse(results, elapsed, threadInfo);
+            return new AggregatedResponse(results, elapsed, threadInfo);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new RuntimeException("Downstream call failed", e.getCause());
+        }
     }
 
     // ─────────────────────────────────────────────
@@ -100,7 +102,11 @@ public class BenchmarkController {
 
     // ─────────────────────────────────────────────
     // Scenario 4: SSE Streaming (backpressure test)
-    // Uses a virtual thread directly — no pool needed
+    // Uses a virtual thread directly — no pool needed.
+    // NOTE: SseEmitter is purely push-based with NO backpressure.
+    // If clients are slow, data accumulates in JVM heap buffers.
+    // Events are emitted at ~1ms intervals (1000 events) to stress the
+    // push model and reveal the lack of demand-driven flow control.
     // ─────────────────────────────────────────────
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
@@ -109,12 +115,15 @@ public class BenchmarkController {
         // Virtual thread: lightweight, no pool management
         Thread.ofVirtual().name("sse-producer").start(() -> {
             try {
-                for (int i = 0; i < 500; i++) {
+                for (int i = 0; i < 1000; i++) {
+                    // Build a payload with realistic size (~512 bytes) to stress buffers
+                    String payload = "chunk-" + i + "-" + System.currentTimeMillis()
+                            + "-" + "X".repeat(400);
                     emitter.send(SseEmitter.event()
                             .id(String.valueOf(i))
                             .name("message")
-                            .data("chunk-" + i + "-" + System.currentTimeMillis()));
-                    Thread.sleep(10);
+                            .data(payload));
+                    Thread.sleep(1);  // 1ms interval — fast enough to stress push model
                 }
                 emitter.complete();
             } catch (Exception e) {

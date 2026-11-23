@@ -36,10 +36,13 @@ public class BenchmarkController {
     private final ProductRepository productRepository;
 
     /**
-     * Fixed thread pool for parallel downstream calls.
-     * On platform threads, this is bounded and represents a real cost.
+     * Cached thread pool for parallel downstream calls.
+     * Unlike the previous fixed(50) pool which consumed 2 threads per request
+     * (1 Tomcat + 1 executor), a cached pool grows/shrinks on demand and avoids
+     * artificially capping I/O parallelism below Tomcat's own thread limit.
+     * In production, consider a bounded pool sized to downstream capacity.
      */
-    private final ExecutorService parallelExecutor = Executors.newFixedThreadPool(50);
+    private final ExecutorService parallelExecutor = Executors.newCachedThreadPool();
 
     public BenchmarkController(DownstreamService downstreamService,
                                ProductRepository productRepository) {
@@ -108,6 +111,8 @@ public class BenchmarkController {
 
     // ─────────────────────────────────────────────
     // Scenario 4: SSE Streaming (backpressure test)
+    // SseEmitter is purely push-based with NO backpressure.
+    // Events at 1ms intervals with ~512B payloads stress the push model.
     // ─────────────────────────────────────────────
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
@@ -115,12 +120,14 @@ public class BenchmarkController {
 
         parallelExecutor.submit(() -> {
             try {
-                for (int i = 0; i < 500; i++) {
+                for (int i = 0; i < 1000; i++) {
+                    String payload = "chunk-" + i + "-" + System.currentTimeMillis()
+                            + "-" + "X".repeat(400);
                     emitter.send(SseEmitter.event()
                             .id(String.valueOf(i))
                             .name("message")
-                            .data("chunk-" + i + "-" + System.currentTimeMillis()));
-                    Thread.sleep(10); // 10ms between events
+                            .data(payload));
+                    Thread.sleep(1); // 1ms — fast enough to stress push model
                 }
                 emitter.complete();
             } catch (Exception e) {
