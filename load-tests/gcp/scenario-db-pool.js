@@ -1,54 +1,49 @@
+// ==============================================================================
+// Scenario 3: DB connection pool (/api/db-read).
+// Each query = indexed PK range read + pg_sleep(DB_SIMULATED_LATENCY_MS=20 ms),
+// so a connection is held ~20 ms while Postgres burns ~0 CPU.
+//
+// Theoretical capacity (pool = 10 for Hikari AND R2DBC):
+//   10 connections / 0.020 s = 500 rps (minus small overhead)
+// Above that, requests queue in the pool (Hikari getConnection / R2DBC acquire)
+// until connection-timeout = 5 s, then fail. That is the "funnel effect".
+// ==============================================================================
 import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Trend, Counter } from 'k6/metrics';
+import { check } from 'k6';
+import { buildSteppedOptions, writeSummary } from './lib.js';
 
-const responseTime = new Trend('response_time_ms');
-const errorCount = new Counter('errors');
-
-export const options = {
-  scenarios: {
-    db_pool_cloud: {
-      executor: 'ramping-vus',
-      startVUs: 0,
-      stages: [
-        { duration: '30s', target: 15 },   // Fase 1: Calentamiento JIT
-        { duration: '60s', target: 50 },   // Fase 2: Carga sostenida por encima del pool (pool=20)
-        { duration: '90s', target: 150 },  // Fase 3: Efecto embudo severo (150 VUs compitiendo por 20 conexiones)
-        { duration: '30s', target: 0 },    // Fase 4: Cooldown
-      ],
-    },
-  },
-  thresholds: {
-    'http_req_duration': ['p(95)<5000'],
-  },
-};
+export const options = buildSteppedOptions({
+  steps: [100, 200, 300, 400, 500, 600, 800],
+  stepDuration: '45s',
+  warmupRate: 50,
+  warmupDuration: '30s',
+  expectedLatencyS: 0.05,
+  maxVUsCap: 1500,
+});
 
 const BASE_URL = __ENV.TARGET_URL || 'http://localhost:8081';
 
 export default function () {
   const res = http.get(`${BASE_URL}/api/db-read`, {
-    headers: { 'Accept': 'application/json' },
-    timeout: '15s',
+    headers: { Accept: 'application/json' },
+    timeout: '10s',
   });
 
-  responseTime.add(res.timings.duration);
-
-  const passed = check(res, {
+  check(res, {
     'status is 200': (r) => r.status === 200,
-    'got products': (r) => {
+    'got 10 products': (r) => {
+      if (r.status !== 200) return false;
       try {
         const list = JSON.parse(r.body);
-        return Array.isArray(list) && list.length > 0;
+        return Array.isArray(list) && list.length === 10;
       } catch (e) {
         return false;
       }
     },
   });
+}
 
-  if (!passed) {
-    errorCount.add(1);
-  }
-
-  sleep(0.05);
+export function handleSummary(data) {
+  return writeSummary(data, 'db-pool');
 }
 

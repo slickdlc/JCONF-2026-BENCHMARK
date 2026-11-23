@@ -24,7 +24,20 @@ PROFILE="${4:-all}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# Immutable image tag pushed by push-images-gke.sh (defaults to git short SHA).
+TAG="${TAG:-$(git rev-parse --short HEAD)}"
+
 REGISTRY_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}"
+
+# 0. Node isolation: first node = System Under Test, the rest = infra.
+mapfile -t NODES < <(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')
+if (( ${#NODES[@]} < 2 )); then
+  echo "Need at least 2 nodes (1 SUT + 1 infra) for isolated benchmarks. Found ${#NODES[@]}." >&2
+  exit 1
+fi
+echo "Labelling ${NODES[0]} as bench-role=sut; others as bench-role=infra"
+kubectl label node "${NODES[0]}" bench-role=sut --overwrite >/dev/null
+for n in "${NODES[@]:1}"; do kubectl label node "$n" bench-role=infra --overwrite >/dev/null; done
 
 echo "=========================================================="
 echo " Deploying Benchmark Infrastructure to GKE"
@@ -52,7 +65,7 @@ fi
 for t in "${TARGETS[@]}"; do
   echo ""
   echo "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..."
-  REMOTE_IMAGE="${REGISTRY_URL}/benchmark-${t}:latest"
+  REMOTE_IMAGE="${REGISTRY_URL}/benchmark-${t}:${TAG}"
   sed "s|image: benchmark-${t}:latest|image: ${REMOTE_IMAGE}|g" "k8s/gcp/app-${t}.yaml" | kubectl apply -f -
   kubectl rollout status "deployment/app-${t}" -n benchmark --timeout=120s
 done

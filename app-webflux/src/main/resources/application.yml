@@ -16,10 +16,24 @@ spring:
       enabled: true
       max-size: ${R2DBC_POOL_SIZE:10}
       initial-size: 2
+      max-acquire-time: ${R2DBC_MAX_ACQUIRE_TIME:5s}   # same as Hikari connection-timeout
 
 # ─── Downstream mock ───
 downstream:
   base-url: ${DOWNSTREAM_URL:http://localhost:9090}
+  connect-timeout-ms: ${DOWNSTREAM_CONNECT_TIMEOUT_MS:2000}
+  read-timeout-ms: ${DOWNSTREAM_READ_TIMEOUT_MS:5000}
+  # Reactor Netty default is 2 x max(cpus, 8) = 16 -> would cap fan-out unfairly.
+  max-connections: ${DOWNSTREAM_MAX_CONNECTIONS:1000}
+
+# ─── Benchmark knobs (keep IDENTICAL across the 3 variants) ───
+benchmark:
+  sse:
+    events: ${SSE_EVENTS:200}
+    interval-ms: ${SSE_INTERVAL_MS:25}
+    payload-bytes: ${SSE_PAYLOAD_BYTES:400}
+  db:
+    simulated-latency-ms: ${DB_SIMULATED_LATENCY_MS:20}
 
 # ─── Actuator & Prometheus ───
 management:
@@ -31,5 +45,8 @@ management:
     export:
       prometheus:
         enabled: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
     tags:
       application: ${spring.application.name}

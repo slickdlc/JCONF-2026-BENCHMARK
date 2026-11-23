@@ -30,20 +30,29 @@ mvn package -DskipTests -q
 
 VARIANTS=("mvc-platform" "mvc-virtual" "webflux")
 
+# Immutable tag = git short SHA (+ -dirty) so results map to exact code.
+SHA="$(git rev-parse --short HEAD)"
+[[ -n "$(git status --porcelain)" ]] && SHA="${SHA}-dirty"
+echo "Image tag: ${SHA}"
+
 for v in "${VARIANTS[@]}"; do
   LOCAL_TAG="benchmark-${v}:latest"
-  REMOTE_TAG="${REGISTRY_URL}/benchmark-${v}:latest"
+  REMOTE_TAG="${REGISTRY_URL}/benchmark-${v}:${SHA}"
+  REMOTE_LATEST="${REGISTRY_URL}/benchmark-${v}:latest"
 
   echo ""
   echo "Building Docker image for $v..."
   docker build -t "$LOCAL_TAG" "app-$v"
 
-  echo "Tagging as $REMOTE_TAG..."
+  echo "Tagging as $REMOTE_TAG (and :latest)..."
   docker tag "$LOCAL_TAG" "$REMOTE_TAG"
+  docker tag "$LOCAL_TAG" "$REMOTE_LATEST"
 
   echo "Pushing $REMOTE_TAG..."
   docker push "$REMOTE_TAG"
+  docker push "$REMOTE_LATEST"
 done
+echo "Deploy with: TAG=${SHA} ./scripts/deploy-gke.sh ${PROJECT_ID}"
 
 echo ""
 echo "=========================================================="

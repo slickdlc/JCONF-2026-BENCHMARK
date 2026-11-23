@@ -19,6 +19,10 @@ param(
     [ValidateSet("all", "mvc-platform", "mvc-virtual", "webflux")]
     [string]$Profile = "all",
 
+    # Image tag pushed by push-images-gke.ps1 (defaults to current git short SHA).
+    [Parameter()]
+    [string]$Tag = "",
+
     [switch]$Delete
 )
 
@@ -35,6 +39,18 @@ if ($Delete) {
 }
 
 $RegistryUrl = "${Region}-docker.pkg.dev/${ProjectId}/${Repo}"
+if (-not $Tag) { $Tag = ((& git rev-parse --short HEAD) | Out-String).Trim() }
+
+# 0. Node isolation: one node for the System Under Test, the rest for infra
+#    (k6, WireMock, Postgres, monitoring). Manifests use nodeSelector bench-role.
+$nodes = @((& kubectl get nodes -o jsonpath='{.items[*].metadata.name}') -split ' ' | Where-Object { $_ })
+if ($nodes.Count -lt 2) {
+    throw "Need at least 2 nodes (1 SUT + 1 infra) for isolated benchmarks. Found $($nodes.Count)."
+}
+$sutNode = $nodes[0]
+Write-Host "Labelling $sutNode as bench-role=sut; others as bench-role=infra" -ForegroundColor Yellow
+kubectl label node $sutNode bench-role=sut --overwrite | Out-Null
+foreach ($n in $nodes[1..($nodes.Count - 1)]) { kubectl label node $n bench-role=infra --overwrite | Out-Null }
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host " Deploying Benchmark Infrastructure to GKE" -ForegroundColor Cyan
@@ -59,7 +75,8 @@ foreach ($t in $Targets) {
     Write-Host ""
     Write-Host "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..." -ForegroundColor Green
     $yamlContent = Get-Content "k8s/gcp/app-${t}.yaml" -Raw
-    $remoteImage = "${RegistryUrl}/benchmark-${t}:latest"
+    # Immutable tag (git SHA) -> the image that ran is traceable to a commit.
+    $remoteImage = "${RegistryUrl}/benchmark-${t}:${Tag}"
     $replacedYaml = $yamlContent -replace "image: benchmark-${t}:latest", "image: ${remoteImage}"
 
     $replacedYaml | kubectl apply -f -

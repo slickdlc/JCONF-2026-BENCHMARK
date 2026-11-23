@@ -15,10 +15,16 @@ spec:
       labels:
         app: app-mvc-platform
     spec:
+      # System Under Test runs ALONE on the node labelled bench-role=sut
+      # (see scripts/deploy-gke.*). k6, WireMock, Postgres and monitoring
+      # run on bench-role=infra so they never steal CPU from the SUT.
+      nodeSelector:
+        bench-role: sut
+      terminationGracePeriodSeconds: 10
       containers:
         - name: app-mvc-platform
           image: benchmark-mvc-platform:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 8081
               name: http
@@ -35,15 +41,31 @@ spec:
               value: "50"
             - name: HIKARI_POOL_SIZE
               value: "10"
-            - name: JAVA_TOOL_OPTIONS
-              value: "-XX:+UseZGC -Xms512m -Xmx1536m -XX:ZAllocationSpikeTolerance=5"
+            - name: HIKARI_CONNECTION_TIMEOUT_MS
+              value: "5000"
+            - name: DB_SIMULATED_LATENCY_MS
+              value: "20"
+            - name: SSE_EVENTS
+              value: "200"
+            - name: SSE_INTERVAL_MS
+              value: "25"
+            - name: PLATFORM_DOWNSTREAM_POOL_SIZE
+              value: "150"
+            - name: PLATFORM_SSE_POOL_SIZE
+              value: "50"
+            # IDENTICAL JVM flags in the 3 variants. Passed on the command line
+            # (overrides the Dockerfile default). PrintCommandLineFlags lets the
+            # runner capture the EFFECTIVE flags from the pod log.
+            - name: JAVA_OPTS
+              value: "-XX:+UseG1GC -Xms1g -Xmx1g -XX:ActiveProcessorCount=2 -XX:+PrintCommandLineFlags -Xlog:gc*:file=/tmp/gc.log:time,uptime:filecount=2,filesize=20m"
+          # Guaranteed QoS (requests == limits): no CFS-burst noise between runs.
           resources:
             requests:
-              cpu: "250m"
-              memory: "1024Mi"
+              cpu: "2000m"
+              memory: "2048Mi"
             limits:
               cpu: "2000m"
-              memory: "3072Mi"
+              memory: "2048Mi"
           readinessProbe:
             httpGet:
               path: /actuator/health

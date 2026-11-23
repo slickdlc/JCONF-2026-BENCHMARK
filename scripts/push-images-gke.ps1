@@ -38,20 +38,30 @@ mvn package -DskipTests -q
 
 $Variants = @("mvc-platform", "mvc-virtual", "webflux")
 
+# Immutable tag = git short SHA (+ "-dirty" if the tree has uncommitted changes),
+# so every benchmark result can be traced back to the exact code that produced it.
+$sha = ((& git rev-parse --short HEAD) | Out-String).Trim()
+if (((& git status --porcelain) | Out-String).Trim()) { $sha = "$sha-dirty" }
+Write-Host "Image tag: $sha" -ForegroundColor Cyan
+
 foreach ($v in $Variants) {
     $localTag = "benchmark-${v}:latest"
-    $remoteTag = "${RegistryUrl}/benchmark-${v}:latest"
+    $remoteTag = "${RegistryUrl}/benchmark-${v}:${sha}"
+    $remoteLatest = "${RegistryUrl}/benchmark-${v}:latest"
 
     Write-Host ""
     Write-Host "Building Docker image for $v..." -ForegroundColor Green
     docker build -t "$localTag" "app-$v"
 
-    Write-Host "Tagging as $remoteTag..." -ForegroundColor Green
+    Write-Host "Tagging as $remoteTag (and :latest)..." -ForegroundColor Green
     docker tag "$localTag" "$remoteTag"
+    docker tag "$localTag" "$remoteLatest"
 
     Write-Host "Pushing $remoteTag to Artifact Registry..." -ForegroundColor Green
     docker push "$remoteTag"
+    docker push "$remoteLatest"
 }
+Write-Host "Deploy with: .\scripts\deploy-gke.ps1 -ProjectId $ProjectId -Tag $sha" -ForegroundColor Cyan
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green

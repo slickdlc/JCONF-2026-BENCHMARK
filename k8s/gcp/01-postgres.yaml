@@ -47,10 +47,14 @@ spec:
       labels:
         app: postgres
     spec:
+      nodeSelector:
+        bench-role: infra
       containers:
         - name: postgres
           image: postgres:17
           imagePullPolicy: IfNotPresent
+          # Track per-query CPU/latency and allow enough connections for pool tests.
+          args: ["-c", "max_connections=200", "-c", "shared_buffers=256MB"]
           ports:
             - containerPort: 5432
               name: postgres
@@ -61,10 +65,12 @@ spec:
               value: "bench"
             - name: POSTGRES_PASSWORD
               value: "bench123"
+          # The DB scenario now uses an indexed read + pg_sleep, so Postgres CPU
+          # should stay far from this limit; the runner records its CPU to prove it.
           resources:
             requests:
-              cpu: "250m"
-              memory: "512Mi"
+              cpu: "500m"
+              memory: "1024Mi"
             limits:
               cpu: "1000m"
               memory: "1024Mi"

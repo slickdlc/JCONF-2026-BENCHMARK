@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """
-Benchmark Results Plotter
-Generates comparative charts for presentation slides from k6 benchmark runs.
-Outputs high-res PNGs in results/charts/
+LEGACY Benchmark Results Plotter (v1 results in results/*.csv).
+
+For v2 runs (results/runs/<RUNSET>) use scripts/analyze_results.py, which plots
+achieved-vs-offered throughput, tail latency and errors per load step with
+confidence intervals across repetitions.
+
+Fix applied here: latency percentiles now use ONLY successful responses
+(previously fast failures made the variant with 94% errors look the fastest).
 """
 
 import os
@@ -61,9 +66,11 @@ def plot_scenario_comparison(scenario_name):
         if df is None:
             continue
 
-        # Filter successful durations and count real successful requests
+        # Successful requests only, for BOTH throughput and latency.
         success_df = df[(df['metric_name'] == 'http_req_failed') & (df['metric_value'] == 0)]
-        valid_durations = df[(df['metric_name'] == 'http_req_duration') & (df['metric_value'] > 0)]['metric_value']
+        valid_durations = df[(df['metric_name'] == 'http_req_duration')
+                             & (df['expected_response'].astype(str) == 'True')]['metric_value']
+        total = len(df[df['metric_name'] == 'http_req_failed'])
 
         if not valid_durations.empty:
             summary_data.append({
@@ -72,6 +79,7 @@ def plot_scenario_comparison(scenario_name):
                 'p95': valid_durations.quantile(0.95),
                 'p99': valid_durations.quantile(0.99),
                 'count': len(success_df),
+                'err_pct': 100.0 * (total - len(success_df)) / total if total else 0.0,
             })
 
     if not summary_data:
@@ -86,8 +94,9 @@ def plot_scenario_comparison(scenario_name):
     ax1.bar([i - width/2 for i in x], summary_df['p95'], width=width, label='p95 latency (ms)', color='#34495E')
     ax1.bar([i + width/2 for i in x], summary_df['p99'], width=width, label='p99 latency (ms)', color='#E67E22')
     ax1.set_xticks(list(x))
-    ax1.set_xticklabels([LABELS.get(v, v) for v in summary_df['variant']], rotation=15)
-    ax1.set_ylabel('Latency (ms)')
+    ax1.set_xticklabels([f"{LABELS.get(v, v)}\n(errors {e:.1f}%)"
+                         for v, e in zip(summary_df['variant'], summary_df['err_pct'])], rotation=15)
+    ax1.set_ylabel('Latency of successful responses (ms)')
     ax1.set_title(f'Latency Comparison — {scenario_name.upper()}')
     ax1.legend()
 

@@ -48,6 +48,8 @@ spec:
       labels:
         app: prometheus
     spec:
+      nodeSelector:
+        bench-role: infra
       containers:
         - name: prometheus
           image: prom/prometheus:v2.54.0
@@ -57,7 +59,7 @@ spec:
               name: http
           resources:
             requests:
-              cpu: "250m"
+              cpu: "100m"
               memory: "256Mi"
             limits:
               cpu: "500m"
@@ -299,6 +301,8 @@ spec:
       labels:
         app: grafana
     spec:
+      nodeSelector:
+        bench-role: infra
       containers:
         - name: grafana
           image: grafana/grafana:11.3.0
@@ -313,7 +317,7 @@ spec:
               value: "/var/lib/grafana/dashboards/benchmark.json"
           resources:
             requests:
-              cpu: "250m"
+              cpu: "100m"
               memory: "256Mi"
             limits:
               cpu: "500m"

@@ -18,7 +18,7 @@ spring:
     hikari:
       maximum-pool-size: ${HIKARI_POOL_SIZE:10}
       minimum-idle: 2
-      connection-timeout: 30000
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT_MS:5000}   # same as R2DBC max-acquire-time
       pool-name: HikariPool-MVC-Virtual
 
   jpa:
@@ -29,6 +29,22 @@ spring:
 # ─── Downstream mock ───
 downstream:
   base-url: ${DOWNSTREAM_URL:http://localhost:9090}
+  connect-timeout-ms: ${DOWNSTREAM_CONNECT_TIMEOUT_MS:2000}
+  read-timeout-ms: ${DOWNSTREAM_READ_TIMEOUT_MS:5000}
+
+# ─── Benchmark knobs (keep IDENTICAL across the 3 variants) ───
+benchmark:
+  virtual:
+    bulkhead:
+      # 0 = disabled (pure Loom). >0 = Semaphore admission control on /api/aggregate.
+      max-concurrent: ${VT_BULKHEAD_MAX_CONCURRENT:0}
+      acquire-timeout-ms: ${VT_BULKHEAD_ACQUIRE_TIMEOUT_MS:1000}
+  sse:
+    events: ${SSE_EVENTS:200}
+    interval-ms: ${SSE_INTERVAL_MS:25}
+    payload-bytes: ${SSE_PAYLOAD_BYTES:400}
+  db:
+    simulated-latency-ms: ${DB_SIMULATED_LATENCY_MS:20}
 
 # ─── Actuator & Prometheus ───
 management:
@@ -40,5 +56,8 @@ management:
     export:
       prometheus:
         enabled: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
     tags:
       application: ${spring.application.name}

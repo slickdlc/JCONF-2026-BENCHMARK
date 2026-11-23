@@ -53,6 +53,43 @@ Este laboratorio compara de manera empírica, reproducible y bajo aislamiento de
 
 ---
 
+## ⚠️ Estado de los resultados (v1 → v2)
+
+Los resultados v1 (`results/*.csv`, 22-nov) **no deben usarse para conclusiones** sobre I/O-bound ni SSE:
+
+| Hallazgo en v1 | Causa | Corrección v2 |
+|:--|:--|:--|
+| I/O: las 3 variantes ≈ 32 rps | WireMock con hilos bloqueados por `fixedDelay` (≈25 hilos Jetty / 0,6 s) | WireMock `--async-response-enabled`, sin journal; **validación previa de capacidad** (`scenario-downstream-validation.js`) |
+| I/O: VT 94% errores pero “mejor latencia” | Gráficos calculaban percentiles con errores rápidos; VT sin límite → tormenta contra un downstream saturado | Percentiles **solo de respuestas OK**; perfil `mvc-virtual-bulkhead` (Semaphore) |
+| WebFlux I/O con errores 500 | Pool por defecto de Reactor Netty (16 conexiones) | Pool explícito (1000) y mismos timeouts que MVC |
+| SSE: VT ≈ WebFlux ≈ 5 s, techo por k6 | Modelo cerrado de k6 (VUs/5,5 s) e imagen distinta al código | Modelo abierto, conteo de eventos, duración del stream como métrica primaria |
+| DB-pool: 3 variantes iguales | CPU de Postgres (`ORDER BY RANDOM()`) | Lectura indexada + `pg_sleep(20ms)` → el **pool** es el cuello (≈500 rps teóricos) |
+| Heap “1536 MB” | `JAVA_OPTS` del Dockerfile (`-Xmx256m`) prevalece sobre `JAVA_TOOL_OPTIONS` | Un único `JAVA_OPTS` idéntico (G1, 1 GB, 2 CPU) + flags efectivos registrados |
+| JFR solo en VT, recursos Burstable, apps compartiendo nodo con k6 | — | Sin JFR, QoS Guaranteed (2 CPU), nodo SUT dedicado (`bench-role=sut`) |
+| 1 ejecución, fases mezcladas | Modelo `ramping-vus` | Escalones `constant-arrival-rate`, N repeticiones aleatorizadas, IC 95% |
+
+---
+
+## 🧪 Metodología v2 (GKE)
+
+1. `.\scripts\push-images-gke.ps1 -ProjectId <id>` → imágenes etiquetadas con el **SHA de git**.
+2. `.\scripts\deploy-gke.ps1 -ProjectId <id> -Tag <sha>` → etiqueta nodos (`bench-role=sut|infra`) y despliega.
+3. `.\scripts\run-incluster-benchmarks.ps1 -Runs 3` → valida WireMock, ejecuta 4 perfiles × 4 escenarios × 3 repeticiones en orden aleatorio, reiniciando el pod antes de cada escenario.
+4. `python scripts/analyze_results.py results/runs/<RUNSET>` → `report.md`, `summary.csv`, `charts/*.png`.
+
+Cada escenario sube carga en **escalones de tasa fija** (modelo abierto) y reporta por escalón: `ok_rps`, p50/p95/p99 de respuestas OK, % errores, iteraciones descartadas, y el **máximo throughput sostenible** bajo un SLO. También se capturan CPU y *throttling* (cgroup) de la app, Postgres y WireMock, métricas Prometheus del servidor, digest de imagen y flags efectivos de la JVM.
+
+| Escenario | Escalones (req/s ofrecidos) | Capacidad teórica esperada |
+|:--|:--|:--|
+| io-bound | 50 → 600 | Platform ≈ 166 rps (50 hilos / 0,3 s); VT/WebFlux limitados por CPU |
+| cpu-bound | 100 → 600 | Igual para todos (2 vCPU) |
+| db-pool | 100 → 800 | ≈ 500 rps para todos (10 conexiones / 20 ms) |
+| streaming-sse | 5 → 80 streams nuevos/s | Platform ≈ 10/s (50 hilos productores × 5 s); VT/WebFlux mayor |
+
+> Limitación conocida: k6 lee el stream SSE tan rápido como puede, así que el escenario mide **capacidad de streams concurrentes**, no *backpressure* con clientes lentos. Para eso hace falta un cliente que lea despacio.
+
+---
+
 ## 🎯 Escenarios de Prueba (k6)
 
 La suite cuenta con dos niveles de intensidad según el objetivo:
@@ -61,10 +98,10 @@ La suite cuenta con dos niveles de intensidad según el objetivo:
 
 | Escenario | Endpoint | Local (Duración / VUs) | GCP Cloud (Duración / VUs) | Qué se Evalúa |
 |:---|:---|:---:|:---:|:---|
-| **1. I/O-Bound** | `/api/aggregate` | 50s / 80 VUs | **210s (3.5 min) / 200 VUs** | 3 llamadas downstream concurrentes (600 req/s hacia WireMock). Evalúa cómo Platform Threads colapsa al agotar su pool mientras Loom y WebFlux escalan. |
-| **2. CPU-Bound** | `/api/compute` | 45s / 30 VUs | **180s (3.0 min) / 60 VUs** | 10,000 iteraciones SHA-256 por petición. Demuestra que con 2 vCPUs dedicados ningún modelo supera la capacidad de procesamiento del silicio físico. |
-| **3. DB Connection Pool** | `/api/db-read` | 45s / 40 VUs | **210s (3.5 min) / 150 VUs** | Consultas PostgreSQL con pool acotado (HikariCP / R2DBC max = 10). Revela el efecto embudo: miles de virtual threads esperando en el pool de conexiones. Para mitigar este problema en producción se recomienda aplicar el **patrón Semaphore** como bulkhead de admisión. |
-| **4. Streaming & SSE** | `/api/stream` | 45s / 40 VUs | **210s (3.5 min) / 180 VUs** | Retención de 180 conexiones simultáneas de streaming. Evidencia la falta de backpressure de `SseEmitter` en Loom frente al modelo reactivo de WebFlux. |
+| **1. I/O-Bound** | `/api/aggregate` | 50s / 80 VUs | **Escalones 50→600 req/s (modelo abierto)** | 3 llamadas downstream concurrentes (hasta 1.800 req/s hacia WireMock, validado antes). Mide en qué carga Platform Threads se satura (≈166 rps teóricos) frente a Loom y WebFlux, y el efecto del bulkhead en VT. |
+| **2. CPU-Bound** | `/api/compute` | 45s / 30 VUs | **Escalones 100→600 req/s** | 10.000 iteraciones SHA-256 por petición. Con 2 vCPU todos los modelos deben estancarse en el mismo techo; las diferencias reflejan el coste por petición de cada stack. |
+| **3. DB Connection Pool** | `/api/db-read` | 45s / 40 VUs | **Escalones 100→800 req/s** | Lectura indexada + `pg_sleep(20 ms)` con pool = 10 (HikariCP / R2DBC): capacidad teórica ≈ 500 rps en los tres modelos. Por encima, las peticiones se encolan en el pool (efecto embudo). |
+| **4. Streaming & SSE** | `/api/stream` | 45s / 40 VUs | **Escalones 5→80 streams nuevos/s** | Streams de 5 s (200 eventos × 25 ms): mide la **capacidad de streams concurrentes** (Platform limitado a 50 productores). No mide *backpressure* con clientes lentos (k6 lee rápido). |
 
 ---
 
@@ -121,11 +158,12 @@ El proyecto cuenta con dos conjuntos separados de manifiestos Kubernetes según 
 1. **`k8s/local/` (Para Minikube, Kind o Docker Desktop K8s):**
    * Configurado con recursos reducidos (`250m - 500m` CPU, `256Mi - 512Mi` RAM) para permitir que los 7 microservicios corran cómodamente en una laptop sin saturar la máquina anfitriona.
 2. **`k8s/gcp/` (Para Google Kubernetes Engine en la Nube):**
-   * Configurado con recursos de alto rendimiento para instancias `c2-standard-4`:
-     * **Apps (`app-*`):** `1000m` request / `2000m` (2 vCPUs) limit, `1024Mi` request / `2048Mi` (2 GiB) limit, JVM `-XX:+UseZGC -Xms512m -Xmx1536m`.
-     * **WireMock:** `500m` request / `1500m` limit, `512Mi` / `1024Mi` (evita cuellos de botella al responder 240+ req/s concurrentes).
-     * **PostgreSQL:** `500m` request / `1000m` limit, `512Mi` / `1024Mi` (mantiene todo el dataset en memoria caché).
-     * **Prometheus & Grafana:** `250m` / `500m` CPU, `256Mi` / `512Mi` RAM.
+   * Configurado para instancias `c2-standard-4`, con nodo dedicado para la app bajo prueba:
+     * **Apps (`app-*`, nodo `bench-role=sut`):** QoS Guaranteed `2000m` / `2048Mi`, JVM idéntica en las 3: `-XX:+UseG1GC -Xms1g -Xmx1g -XX:ActiveProcessorCount=2` (vía `JAVA_OPTS`).
+     * **WireMock (nodo infra):** `1000m` request / `2000m` limit, `1536Mi`, respuestas asíncronas, sin request journal.
+     * **PostgreSQL (nodo infra):** `500m` / `1000m`, `1024Mi`, `max_connections=200`.
+     * **k6-runner (nodo infra):** `1000m` / `2000m`.
+     * **Prometheus & Grafana (nodo infra):** `100m` / `500m` CPU, `256Mi` / `512Mi` RAM.
 
 ### Manifiestos incluidos en cada directorio:
 - `00-namespace.yaml`: Namespace dedicado `benchmark`.
@@ -407,7 +445,7 @@ En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en
 * **Platform Threads:** Colapsa rápidamente cuando las conexiones concurrentes superan el tamaño del pool de Tomcat (configurado a 50 hilos). Los nuevos requests entran en la cola de sockets del sistema operativo y los tiempos de respuesta p95/p99 se disparan por contención de hilos.
 * **Virtual Threads vs WebFlux:** Ambos modelos tienen la capacidad teórica de escalar a miles de conexiones concurrentes. Virtual Threads suspende el hilo virtual en el carrier thread durante el bloqueo I/O de red (`SocketChannel`), mientras WebFlux utiliza el bucle de eventos no bloqueante de Netty. La literatura confirma un rendimiento prácticamente idéntico en este escenario.
 * **⚠️ Advertencia de concurrencia descontrolada:** Virtual Threads puede generar una avalancha de requests downstream (efecto *stampede*) al no tener un límite natural de concurrencia como el pool de Platform Threads. Se recomienda aplicar el **patrón Semaphore** o un **Bulkhead** para controlar la concurrencia saliente cuando la infraestructura downstream tiene capacidad finita.
-* **Veredicto:** Empate técnico en throughput cuando la infraestructura downstream está correctamente dimensionada. Virtual Threads gana por simplicidad extrema de código, manteniendo el estilo imperativo y stack traces secuenciales.
+* **Veredicto (hipótesis, pendiente de confirmar con v2):** empate técnico en throughput entre VT y WebFlux cuando el downstream está correctamente dimensionado. En v1 **no** pudo comprobarse porque el cuello de botella fue WireMock (≈32 rps en las 3 variantes). Lo que sí mostró v1: sin bulkhead, Virtual Threads llegó a un 94% de errores rápidos contra un downstream saturado, mientras Platform (limitado a 50 hilos) y WebFlux se quedaron en ~4%. El perfil `mvc-virtual-bulkhead` de v2 cuantifica cuánto lo corrige el Semaphore.
 
 ---
 
@@ -428,9 +466,10 @@ En `app-mvc-virtual` dispones de endpoints específicos diseñados para demos en
 
 ### 4. Escenario Streaming SSE: ¿Por qué Virtual Threads se degrada frente a WebFlux?
 
-Este es el hallazgo más crítico de la comparativa: **en streaming de eventos continuos (SSE) o WebSocket con clientes lentos, WebFlux supera con creces a Virtual Threads.**
+> [!WARNING]
+> **Esta sección es una hipótesis teórica, no un resultado medido.** En v1 Virtual Threads y WebFlux dieron resultados equivalentes en SSE (≈5,1 s frente a 5,0 s por stream, 0 errores, ambos limitados por el propio k6). Solo Platform Threads se degradó (≈17 s), por su límite de hilos. k6 no simula clientes lentos, así que el *backpressure* **no se ha medido**. Además, `emitter.send()` en MVC es una escritura bloqueante: con Loom, un cliente lento simplemente aparca el hilo virtual productor, lo que ya es un *backpressure* implícito y barato. Lo que MVC no ofrece es una señal declarativa de demanda (`request(n)`) ni operadores como drop, buffer o sample.
 
-¿A qué se debe esto?
+Hipótesis original (a validar con un cliente lento):
 
 1. **Ausencia de Backpressure en Spring MVC (`SseEmitter`):**
    * En Spring MVC, `SseEmitter` utiliza un modelo puramente **Push**. El hilo virtual emite eventos al socket tan rápido como se generan (`emitter.send()`).
@@ -456,6 +495,7 @@ Este es el hallazgo más crítico de la comparativa: **en streaming de eventos c
 |:---|:---:|:---:|:---:|
 | **Microservicios I/O típicos (REST/DB)** | 🟡 Aceptable hasta ~500 concurrentes | 🟢 **Excelente elección (Recomendado)** | 🟢 Excelente pero con sobrecoste cognitivo |
 | **Simplicidad de código y depuración** | 🟢 Muy simple (Stack traces claros) | 🟢 **Muy simple (Código imperativo)** | 🔴 Complejo (Monads, reactive streams) |
-| **Streaming / SSE con Clientes Lentos** | 🔴 Ineficiente | 🟡 Bueno, pero sin backpressure automático | 🟢 **Líder absoluto (Backpressure nativo)** |
+| **Streaming / SSE (muchos streams concurrentes)** | 🔴 Limitado por el pool de hilos (medido en v1) | 🟢 Equivalente a WebFlux con clientes rápidos (medido en v1) | 🟢 Equivalente a VT con clientes rápidos (medido en v1) |
+| **Streaming con clientes lentos / control de flujo declarativo** | 🔴 Hilo bloqueado por cliente | 🟡 Backpressure implícito (bloqueo barato), sin operadores de demanda | 🟢 Operadores de demanda (`request(n)`, drop/buffer/sample) — *no medido aún* |
 | **Curva de Aprendizaje del Equipo** | 🟢 Nula | 🟢 **Nula (cero reescritura)** | 🔴 Alta |
 | **Soporte de Librerías y Drivers** | 🟢 Universal (JDBC, JPA) | 🟢 **Universal (JDBC, JPA)** | 🟡 Limitado a ecosistema reactivo (R2DBC) |

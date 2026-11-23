@@ -15,14 +15,17 @@ spec:
       labels:
         app: k6-runner
     spec:
+      # Load generator lives on the infra node, never next to the SUT.
+      nodeSelector:
+        bench-role: infra
       containers:
       - name: k6
         image: grafana/k6:0.56.0
         command: ["sh", "-c", "mkdir -p /results && tail -f /dev/null"]
         resources:
           requests:
-            cpu: 500m
-            memory: 512Mi
+            cpu: 1000m
+            memory: 1024Mi
           limits:
             cpu: 2000m
             memory: 2048Mi

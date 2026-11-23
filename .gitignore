@@ -86,6 +86,12 @@ $RECYCLE.BIN/
 # ─── Benchmark Raw Dumps (Keep charts, ignore raw load test data) ───
 results/*.csv
 results/*.json
+results/*.tar.gz
+results/backup-wan-portforward/*.csv
+results/backup-wan-portforward/*.json
+# v2 runs: keep summaries/report/charts (small), ignore raw samples and logs
+results/runs/**/*.csv.gz
+results/runs/**/*-app.log
 !results/.gitkeep
 !results/charts/
 

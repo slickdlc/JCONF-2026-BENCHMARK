@@ -67,21 +67,41 @@ spec:
       labels:
         app: wiremock
     spec:
+      nodeSelector:
+        bench-role: infra
       containers:
         - name: wiremock
           image: wiremock/wiremock:3.10.0
           imagePullPolicy: IfNotPresent
-          args: ["--local-response-templating"]
+          # CRITICAL for the I/O scenario. With defaults, WireMock holds a Jetty
+          # thread for the whole fixedDelay (~25 threads -> ~33 req/s of
+          # /api/aggregate). That made the PREVIOUS run measure WireMock, not Spring.
+          #   --async-response-enabled : delays are served by a scheduler, not a blocked thread
+          #   --no-request-journal     : do not keep every request in heap
+          #   --disable-request-logging: no per-request log I/O
+          # Validate capacity BEFORE benchmarking: scripts/validate-downstream.*
+          args:
+            - "--async-response-enabled=true"
+            - "--async-response-threads=200"
+            - "--container-threads=400"
+            - "--jetty-accept-queue-size=2000"
+            - "--no-request-journal"
+            - "--disable-request-logging"
           ports:
             - containerPort: 8080
               name: http
+          env:
+            - name: JAVA_OPTS
+              value: "-Xms1g -Xmx1g -XX:+UseG1GC"
+          # Infra node budget (c2-standard-4 ~3.9 vCPU allocatable, minus kube-system):
+          # requests: wiremock 1000m + k6 1000m + postgres 500m + prom 100m + grafana 100m = 2.7 vCPU
           resources:
             requests:
-              cpu: "250m"
-              memory: "512Mi"
+              cpu: "1000m"
+              memory: "1536Mi"
             limits:
               cpu: "2000m"
-              memory: "2048Mi"
+              memory: "1536Mi"
           readinessProbe:
             httpGet:
               path: /__admin/mappings
