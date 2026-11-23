@@ -66,8 +66,12 @@ for t in "${TARGETS[@]}"; do
   echo ""
   echo "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..."
   REMOTE_IMAGE="${REGISTRY_URL}/benchmark-${t}:${TAG}"
+  if ! gcloud artifacts docker images describe "${REMOTE_IMAGE}" >/dev/null 2>&1; then
+    echo "Image ${REMOTE_IMAGE} not found. Run ./scripts/push-images-gke.sh first." >&2; exit 1
+  fi
   sed "s|image: benchmark-${t}:latest|image: ${REMOTE_IMAGE}|g" "k8s/gcp/app-${t}.yaml" | kubectl apply -f -
-  kubectl rollout status "deployment/app-${t}" -n benchmark --timeout=120s
+  # SUT node fits ONE app at a time: park at 0, the runner scales one by one.
+  kubectl scale "deployment/app-${t}" --replicas=0 -n benchmark >/dev/null
 done
 
 echo ""

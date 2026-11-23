@@ -41,6 +41,19 @@ if ($Delete) {
 $RegistryUrl = "${Region}-docker.pkg.dev/${ProjectId}/${Repo}"
 if (-not $Tag) { $Tag = ((& git rev-parse --short HEAD) | Out-String).Trim() }
 
+# Refuse to deploy images that were never pushed (otherwise pods sit in ImagePullBackOff).
+$Targets = if ($Profile -eq "all") { @("mvc-platform", "mvc-virtual", "webflux") } else { @($Profile) }
+foreach ($t in $Targets) {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+        $digest = ((& gcloud artifacts docker images describe "${RegistryUrl}/benchmark-${t}:${Tag}" --format='value(image_summary.digest)' 2>$null) | Out-String).Trim()
+    } finally { $ErrorActionPreference = $prev }
+    if (-not $digest) {
+        throw "Image benchmark-${t}:${Tag} not found in $RegistryUrl. Run .\scripts\push-images-gke.ps1 first."
+    }
+    Write-Host "Image OK: benchmark-${t}:${Tag} ($digest)" -ForegroundColor Green
+}
+
 # 0. Node isolation: one node for the System Under Test, the rest for infra
 #    (k6, WireMock, Postgres, monitoring). Manifests use nodeSelector bench-role.
 $nodes = @((& kubectl get nodes -o jsonpath='{.items[*].metadata.name}') -split ' ' | Where-Object { $_ })
@@ -69,7 +82,6 @@ kubectl rollout status deployment/postgres -n benchmark --timeout=120s
 kubectl rollout status deployment/wiremock -n benchmark --timeout=120s
 
 # 2. Deploy target applications with remote image registry prefix
-$Targets = if ($Profile -eq "all") { @("mvc-platform", "mvc-virtual", "webflux") } else { @($Profile) }
 
 foreach ($t in $Targets) {
     Write-Host ""
@@ -80,8 +92,11 @@ foreach ($t in $Targets) {
     $replacedYaml = $yamlContent -replace "image: benchmark-${t}:latest", "image: ${remoteImage}"
 
     $replacedYaml | kubectl apply -f -
-    kubectl rollout status "deployment/app-${t}" -n benchmark --timeout=120s
+    # The SUT node fits ONE app (each requests 2 CPU, Guaranteed QoS). Apps are
+    # parked at 0 replicas; run-incluster-benchmarks scales up one at a time.
+    kubectl scale "deployment/app-${t}" --replicas=0 -n benchmark | Out-Null
 }
+Write-Host "Apps deployed at 0 replicas (the benchmark runner starts them one by one)." -ForegroundColor Cyan
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green

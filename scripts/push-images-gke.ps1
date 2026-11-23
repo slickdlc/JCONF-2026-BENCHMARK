@@ -2,7 +2,7 @@
 # Build & Push Benchmark Images to Google Artifact Registry (GKE)
 # Usage:
 #   .\scripts\push-images-gke.ps1 -ProjectId "my-gcp-project-id"
-#   .\scripts\push-images-gke.ps1 -ProjectId "my-gcp-project-id" -Region "us-central1"
+#   .\scripts\push-images-gke.ps1 -ProjectId "my-gcp-project-id" -UseCloudBuild   # no local Docker needed
 # ==============================================================================
 
 param(
@@ -13,7 +13,10 @@ param(
     [string]$Region = "us-central1",
 
     [Parameter()]
-    [string]$Repo = "benchmark-images"
+    [string]$Repo = "benchmark-images",
+
+    # Build the images in Google Cloud Build instead of local Docker Desktop.
+    [switch]$UseCloudBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,20 +24,47 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RootDir = Split-Path -Parent $ScriptDir
 Set-Location $RootDir
 
+# Native commands do NOT throw in PowerShell 5: check every exit code explicitly.
+function Invoke-Checked([string]$what, [scriptblock]$cmd) {
+    # docker/gcloud write progress to stderr; under 'Stop' PS 5.1 would treat that
+    # as a terminating error. Relax it locally and rely on the real exit code.
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { & $cmd } finally { $ErrorActionPreference = $prev }
+    if ($LASTEXITCODE -ne 0) { throw "FAILED ($LASTEXITCODE): $what" }
+}
+
+function Test-DockerRunning {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { & docker info --format '{{.ServerVersion}}' *> $null } catch { } finally { $ErrorActionPreference = $prev }
+    return ($LASTEXITCODE -eq 0)
+}
+
 $RegistryUrl = "${Region}-docker.pkg.dev/${ProjectId}/${Repo}"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host " Building & Pushing Images to Google Artifact Registry" -ForegroundColor Cyan
 Write-Host " Target Registry: $RegistryUrl" -ForegroundColor Cyan
+Write-Host " Builder:         $(if ($UseCloudBuild) { 'Google Cloud Build' } else { 'local Docker' })" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Configure Docker auth for Google Artifact Registry
-Write-Host "Configuring Docker authentication for ${Region}-docker.pkg.dev..." -ForegroundColor Yellow
-gcloud auth configure-docker "${Region}-docker.pkg.dev" --quiet
+# 0. Pre-flight: fail BEFORE doing any work if the builder is not available.
+if (-not $UseCloudBuild) {
+    if (-not (Test-DockerRunning)) {
+        throw "Docker daemon is not running. Start Docker Desktop and wait until it says 'Engine running', or re-run with -UseCloudBuild."
+    }
+    Invoke-Checked "gcloud auth configure-docker" { gcloud auth configure-docker "${Region}-docker.pkg.dev" --quiet }
+} else {
+    Invoke-Checked "enable Cloud Build API" { gcloud services enable cloudbuild.googleapis.com --project $ProjectId }
+}
 
-# 2. Compile all JARs
-Write-Host "Verifying Maven builds..." -ForegroundColor Yellow
-mvn package -DskipTests -q
+# 1. Compile all JARs with the project's Maven wrapper (Maven 3.9.16) and JDK 25.
+$jdk25 = Join-Path $RootDir "tools\jdk25.home"
+if (Test-Path $jdk25) {
+    $env:JAVA_HOME = (Get-Content $jdk25).Trim()
+    $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+}
+Write-Host "Building JARs (mvnw, JDK: $env:JAVA_HOME)..." -ForegroundColor Yellow
+Invoke-Checked "maven package" { & "$RootDir\mvnw.cmd" -q -B clean package -DskipTests }
 
 $Variants = @("mvc-platform", "mvc-virtual", "webflux")
 
@@ -45,26 +75,37 @@ if (((& git status --porcelain) | Out-String).Trim()) { $sha = "$sha-dirty" }
 Write-Host "Image tag: $sha" -ForegroundColor Cyan
 
 foreach ($v in $Variants) {
-    $localTag = "benchmark-${v}:latest"
     $remoteTag = "${RegistryUrl}/benchmark-${v}:${sha}"
     $remoteLatest = "${RegistryUrl}/benchmark-${v}:latest"
-
     Write-Host ""
-    Write-Host "Building Docker image for $v..." -ForegroundColor Green
-    docker build -t "$localTag" "app-$v"
+    Write-Host "Building + pushing $remoteTag ..." -ForegroundColor Green
 
-    Write-Host "Tagging as $remoteTag (and :latest)..." -ForegroundColor Green
-    docker tag "$localTag" "$remoteTag"
-    docker tag "$localTag" "$remoteLatest"
-
-    Write-Host "Pushing $remoteTag to Artifact Registry..." -ForegroundColor Green
-    docker push "$remoteTag"
-    docker push "$remoteLatest"
+    if ($UseCloudBuild) {
+        # Uploads app-<v>/ (Dockerfile + target/*.jar), builds remotely, pushes the tag.
+        Invoke-Checked "cloud build $v" { gcloud builds submit "app-$v" --tag $remoteTag --project $ProjectId --region $Region --quiet }
+        Invoke-Checked "tag latest $v" { gcloud artifacts docker tags add $remoteTag $remoteLatest --quiet }
+    } else {
+        Invoke-Checked "docker build $v" { docker build -t $remoteTag -t $remoteLatest "app-$v" }
+        Invoke-Checked "docker push $v"  { docker push $remoteTag }
+        Invoke-Checked "docker push $v latest" { docker push $remoteLatest }
+    }
 }
-Write-Host "Deploy with: .\scripts\deploy-gke.ps1 -ProjectId $ProjectId -Tag $sha" -ForegroundColor Cyan
+
+# 2. Verify the tags really exist in Artifact Registry (do not trust the build output).
+Write-Host ""
+Write-Host "Verifying images in Artifact Registry..." -ForegroundColor Yellow
+foreach ($v in $Variants) {
+    $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+        $digest = ((& gcloud artifacts docker images describe "${RegistryUrl}/benchmark-${v}:${sha}" --format='value(image_summary.digest)' 2>$null) | Out-String).Trim()
+    } finally { $ErrorActionPreference = $prev }
+    if (-not $digest) { throw "Image benchmark-${v}:${sha} NOT found in Artifact Registry." }
+    Write-Host ("  OK  benchmark-{0}:{1}  {2}" -f $v, $sha, $digest) -ForegroundColor Green
+}
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green
-Write-Host " All images successfully pushed to Google Artifact Registry!" -ForegroundColor Green
+Write-Host " All 3 images verified in Artifact Registry (tag $sha)" -ForegroundColor Green
+Write-Host " Next: .\scripts\deploy-gke.ps1 -ProjectId $ProjectId -Tag $sha" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
 
