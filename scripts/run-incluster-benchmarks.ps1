@@ -1,4 +1,4 @@
-﻿# ==============================================================================
+# ==============================================================================
 # In-Cluster Automated Benchmark Runner (GKE Standard) â€” v2 methodology
 #
 #  * k6 runs INSIDE the cluster, on the infra node (bench-role=infra).
@@ -139,8 +139,6 @@ function Export-Prometheus([string]$k6Pod, [double]$startEpoch, [double]$endEpoc
 }
 
 function Set-SutProfile([string]$benchProfile) {
-    # Scale every other app to 0 and WAIT until their pods are GONE (Recreate
-    # strategy means no surge pods — the node has only room for one app at a time).
     $def = $ProfileDefs[$benchProfile]
     foreach ($d in $AllDeployments | Where-Object { $_ -ne $def.Deployment }) {
         Invoke-Kubectl scale deployment $d --replicas=0 -n $Namespace | Out-Null
@@ -154,26 +152,28 @@ function Set-SutProfile([string]$benchProfile) {
     Invoke-Kubectl scale deployment $def.Deployment --replicas=1 -n $Namespace | Out-Null
     Invoke-Kubectl rollout restart "deployment/$($def.Deployment)" -n $Namespace | Out-Null
     Invoke-Kubectl rollout status "deployment/$($def.Deployment)" -n $Namespace --timeout=300s | Out-Null
-    # Wait until old pods are gone AND the endpoint IP is published (pod fully ready).
+    # Wait until one Running pod AND an EndpointSlice IP exists (readiness probe passed).
+    # EndpointSlices replaced v1 Endpoints in GKE 1.33+ (v1 Endpoints still works but logs a warning
+    # that PowerShell 5 ErrorActionPreference=Stop interprets as a terminating error).
     for ($i = 0; $i -lt 90; $i++) {
-        $pods = @((& kubectl get pods -n $Namespace -l "app=$($def.Deployment)" -o name) | Where-Object { $_ })
-        $ep   = (& kubectl get endpoints "$($def.Deployment)" -n $Namespace -o jsonpath='{.subsets[0].addresses[0].ip}' 2>$null | Out-String).Trim()
+        $pods = @((& kubectl get pods -n $Namespace -l "app=$($def.Deployment)" --field-selector=status.phase=Running -o name 2>$null) | Where-Object { $_ })
+        $ep   = (& kubectl get endpointslices -n $Namespace -l "kubernetes.io/service-name=$($def.Deployment)" -o jsonpath="{.items[0].endpoints[0].addresses[0]}" 2>$null | Out-String).Trim()
         if ($pods.Count -eq 1 -and $ep) { break }
         Start-Sleep -Seconds 2
     }
 }
 
 function Wait-Healthy([string]$k6Pod, [string]$url) {
-    # 120 s max (60 × 2 s). wget stderr goes to /dev/null inside the pod so only
-    # the JSON body reaches stdout; a Connection-refused just yields empty string.
+    # Pass the URL as a bare argument so PowerShell does not mangle quotes.
+    # wget 2>$null suppresses 'Connection refused' on the PS host side.
+    $healthUrl = "$url/actuator/health"
     for ($i = 1; $i -le 120; $i++) {
-        $h = (& kubectl exec -n $Namespace $k6Pod -- sh -c "wget -qO- --timeout=3 '$url/actuator/health' 2>/dev/null") | Out-String
+        $h = (& kubectl exec -n $Namespace $k6Pod -- wget -qO- --timeout=3 $healthUrl 2>$null) | Out-String
         if ($h -match '"status":"UP"') { return $true }
         Start-Sleep -Seconds 2
     }
     return $false
 }
-
 function Invoke-K6([string]$k6Pod, [string]$script, [string]$remoteBase, [hashtable]$envVars) {
     $k6Args = @("exec", "-n", $Namespace, $k6Pod, "--", "k6", "run", "--quiet", "--no-color")
     foreach ($k in $envVars.Keys) { $k6Args += @("--env", "$k=$($envVars[$k])") }
