@@ -214,10 +214,16 @@ Write-Host "Updating k6-scripts ConfigMap from load-tests/gcp/..." -ForegroundCo
 & kubectl create configmap k6-scripts --from-file=load-tests/gcp/ -n $Namespace --dry-run=client -o yaml | kubectl apply -f - | Out-Null
 Invoke-Kubectl apply -f k8s/gcp/04-k6-runner.yaml | Out-Null
 # Restart so the pod mounts the fresh ConfigMap immediately (no kubelet sync delay).
+# (strategy: Recreate — the infra node has no room for a surge pod.)
 Invoke-Kubectl rollout restart deployment/k6-runner -n $Namespace | Out-Null
-Invoke-Kubectl rollout status deployment/k6-runner -n $Namespace --timeout=120s | Out-Null
-Start-Sleep -Seconds 3
-$k6Pod = Get-PodName "app=k6-runner"
+Invoke-Kubectl rollout status deployment/k6-runner -n $Namespace --timeout=300s | Out-Null
+# Wait until exactly ONE k6 pod remains (old one fully terminated) and it is Running.
+for ($i = 0; $i -lt 60; $i++) {
+    $k6Pods = @((& kubectl get pods -n $Namespace -l app=k6-runner -o name) | Where-Object { $_ })
+    $k6Pod = Get-PodName "app=k6-runner"
+    if ($k6Pods.Count -eq 1 -and $k6Pod) { break }
+    Start-Sleep -Seconds 2
+}
 if (-not $k6Pod) { throw "k6-runner pod not found in namespace $Namespace." }
 & kubectl exec -n $Namespace $k6Pod -- mkdir -p $RemoteDir | Out-Null
 Write-Host "k6-runner pod: $k6Pod" -ForegroundColor Green

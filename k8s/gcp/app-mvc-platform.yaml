@@ -7,6 +7,10 @@ metadata:
     app: app-mvc-platform
 spec:
   replicas: 1
+  # Recreate (not RollingUpdate): nodes are sized for exactly one pod of each
+  # workload, so a surge pod can never be scheduled and a rollout would hang.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: app-mvc-platform

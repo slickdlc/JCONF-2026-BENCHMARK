@@ -48,9 +48,12 @@ fi
 
 kubectl create configmap k6-scripts --from-file=load-tests/gcp/ -n "$NS" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 kubectl apply -f k8s/gcp/04-k6-runner.yaml >/dev/null
+# (strategy: Recreate — the infra node has no room for a surge pod.)
 kubectl rollout restart deployment/k6-runner -n "$NS" >/dev/null
-kubectl rollout status deployment/k6-runner -n "$NS" --timeout=120s >/dev/null
-sleep 3
+kubectl rollout status deployment/k6-runner -n "$NS" --timeout=300s >/dev/null
+for _ in $(seq 1 60); do
+  [[ "$(kubectl get pods -n "$NS" -l app=k6-runner -o name | wc -l)" -eq 1 ]] && break; sleep 2
+done
 K6_POD="$(pod_of k6-runner)"
 kubectl exec -n "$NS" "$K6_POD" -- mkdir -p "$REMOTE_DIR"
 
