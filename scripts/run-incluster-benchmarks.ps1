@@ -139,8 +139,8 @@ function Export-Prometheus([string]$k6Pod, [double]$startEpoch, [double]$endEpoc
 }
 
 function Set-SutProfile([string]$benchProfile) {
-    # Scale every other app to 0 and WAIT until their pods are gone, apply the
-    # profile env, then restart the target -> fresh JVM for each scenario.
+    # Scale every other app to 0 and WAIT until their pods are GONE (Recreate
+    # strategy means no surge pods — the node has only room for one app at a time).
     $def = $ProfileDefs[$benchProfile]
     foreach ($d in $AllDeployments | Where-Object { $_ -ne $def.Deployment }) {
         Invoke-Kubectl scale deployment $d --replicas=0 -n $Namespace | Out-Null
@@ -153,17 +153,21 @@ function Set-SutProfile([string]$benchProfile) {
     }
     Invoke-Kubectl scale deployment $def.Deployment --replicas=1 -n $Namespace | Out-Null
     Invoke-Kubectl rollout restart "deployment/$($def.Deployment)" -n $Namespace | Out-Null
-    Invoke-Kubectl rollout status "deployment/$($def.Deployment)" -n $Namespace --timeout=180s | Out-Null
-    for ($i = 0; $i -lt 45; $i++) {
-        $n = (& kubectl get pods -n $Namespace -l "app=$($def.Deployment)" -o name | Measure-Object).Count
-        if ($n -eq 1) { break }
+    Invoke-Kubectl rollout status "deployment/$($def.Deployment)" -n $Namespace --timeout=300s | Out-Null
+    # Wait until old pods are gone AND the endpoint IP is published (pod fully ready).
+    for ($i = 0; $i -lt 90; $i++) {
+        $pods = @((& kubectl get pods -n $Namespace -l "app=$($def.Deployment)" -o name) | Where-Object { $_ })
+        $ep   = (& kubectl get endpoints "$($def.Deployment)" -n $Namespace -o jsonpath='{.subsets[0].addresses[0].ip}' 2>$null | Out-String).Trim()
+        if ($pods.Count -eq 1 -and $ep) { break }
         Start-Sleep -Seconds 2
     }
 }
 
 function Wait-Healthy([string]$k6Pod, [string]$url) {
-    for ($i = 1; $i -le 60; $i++) {
-        $h = & kubectl exec -n $Namespace $k6Pod -- wget -qO- --timeout=2 "$url/actuator/health" 2>$null | Out-String
+    # 120 s max (60 × 2 s). wget stderr goes to /dev/null inside the pod so only
+    # the JSON body reaches stdout; a Connection-refused just yields empty string.
+    for ($i = 1; $i -le 120; $i++) {
+        $h = (& kubectl exec -n $Namespace $k6Pod -- sh -c "wget -qO- --timeout=3 '$url/actuator/health' 2>/dev/null") | Out-String
         if ($h -match '"status":"UP"') { return $true }
         Start-Sleep -Seconds 2
     }
