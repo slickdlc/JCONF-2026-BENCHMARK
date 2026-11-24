@@ -142,7 +142,13 @@ function Set-SutProfile([string]$benchProfile) {
     $def = $ProfileDefs[$benchProfile]
     foreach ($d in $AllDeployments | Where-Object { $_ -ne $def.Deployment }) {
         Invoke-Kubectl scale deployment $d --replicas=0 -n $Namespace | Out-Null
-        & kubectl wait --for=delete pod -l "app=$d" -n $Namespace --timeout=90s 2>$null | Out-Null
+        # kubectl wait --for=delete does not work for Pending pods (never scheduled).
+        # Poll until no pods of that deployment exist in any phase.
+        for ($w = 0; $w -lt 60; $w++) {
+            $remaining = @((& kubectl get pods -n $Namespace -l "app=$d" -o name 2>$null) | Where-Object { $_ })
+            if ($remaining.Count -eq 0) { break }
+            Start-Sleep -Seconds 2
+        }
     }
     $envArgs = @()
     foreach ($k in $def.Env.Keys) { $envArgs += "$k=$($def.Env[$k])" }
