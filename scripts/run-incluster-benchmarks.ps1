@@ -169,13 +169,15 @@ function Set-SutProfile([string]$benchProfile) {
     }
 }
 
-function Wait-Healthy([string]$k6Pod, [string]$url) {
-    # Pass the URL as a bare argument so PowerShell does not mangle quotes.
-    # wget 2>$null suppresses 'Connection refused' on the PS host side.
-    $healthUrl = "$url/actuator/health"
-    for ($i = 1; $i -le 120; $i++) {
-        $h = (& kubectl exec -n $Namespace $k6Pod -- wget -qO- --timeout=3 $healthUrl 2>$null) | Out-String
-        if ($h -match '"status":"UP"') { return $true }
+function Wait-Healthy([string]$k6Pod, [string]$appName) {
+    # kubectl wait writes nothing to stderr on success/timeout -> no PS5 NativeCommandError.
+    # containerStatuses[0].ready = "true" once readinessProbe passes.
+    for ($i = 0; $i -lt 90; $i++) {
+        $pod = (& kubectl get pods -n $Namespace -l "app=$appName" --field-selector=status.phase=Running -o jsonpath="{.items[0].metadata.name}" 2>$null | Out-String).Trim()
+        if ($pod) {
+            $ready = (& kubectl get pod $pod -n $Namespace -o jsonpath="{.status.containerStatuses[0].ready}" 2>$null | Out-String).Trim()
+            if ($ready -eq "true") { return $true }
+        }
         Start-Sleep -Seconds 2
     }
     return $false
@@ -289,7 +291,7 @@ for ($run = 1; $run -le $Runs; $run++) {
             Write-Host "`n=== run $run/$Runs | $benchProfile | $scenario ===" -ForegroundColor Green
             Set-SutProfile $benchProfile
             $url = "http://$($def.Deployment):$($def.Port)"
-            if (-not (Wait-Healthy $k6Pod $url)) { throw "$benchProfile did not become healthy." }
+            if (-not (Wait-Healthy $k6Pod $def.Deployment)) { throw "$benchProfile did not become healthy." }
 
             $sutPod = Get-PodName "app=$($def.Deployment)"
             $tag = "$scenario-$benchProfile-run$run"
