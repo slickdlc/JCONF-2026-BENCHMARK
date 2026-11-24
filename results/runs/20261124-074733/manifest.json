@@ -1,0 +1,122 @@
+﻿{
+    "runset":  "20261124-074733",
+    "git_sha":  "83d4f15",
+    "git_dirty":  true,
+    "seed":  10550,
+    "runs":  1,
+    "profiles":  [
+                     "mvc-platform",
+                     "mvc-virtual",
+                     "mvc-virtual-bulkhead",
+                     "webflux"
+                 ],
+    "scenarios":  [
+                      "io-bound"
+                  ],
+    "bulkhead_permits":  50,
+    "started_at":  "2026-11-24T07:48:14.7011415-05:00",
+    "nodes":  "NAME                                             STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME    BENCH-ROLE   INSTANCE-TYPE\r\ngke-benchmark-gke-benchmark-pool-0b31685b-4k0n   Ready    \u003cnone\u003e   11m   v1.36.4-gke.2377000   10.10.0.2     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   sut          c4-standard-4\r\ngke-benchmark-gke-benchmark-pool-0b31685b-z2ft   Ready    \u003cnone\u003e   11m   v1.36.4-gke.2377000   10.10.0.3     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   infra        c4-standard-4\r\n",
+    "k8s_versions":  "{\r\n  \"clientVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"gitVersion\": \"v1.36.1\",\r\n    \"gitCommit\": \"756939600b9a7180fc2df6550a4585b638875e67\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-10-22T11:08:16Z\",\r\n    \"goVersion\": \"go1.27.3\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"windows/amd64\"\r\n  },\r\n  \"kustomizeVersion\": \"v5.8.1\",\r\n  \"serverVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"emulationMajor\": \"1\",\r\n    \"emulationMinor\": \"36\",\r\n    \"minCompatibilityMajor\": \"1\",\r\n    \"minCompatibilityMinor\": \"35\",\r\n    \"gitVersion\": \"v1.36.4-gke.2377000\",\r\n    \"gitCommit\": \"7645b03e8d0093c097a55fa9542fbe75fc393473\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-09-09T20:56:01Z\",\r\n    \"goVersion\": \"go1.26.5-X:boringcrypto\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"linux/amd64\"\r\n  }\r\n}\r\n",
+    "k6_version":  "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+    "images":  {
+                   "mvc-virtual-bulkhead":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                   "mvc-platform":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                   "webflux":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                   "mvc-virtual":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb"
+               },
+    "executions":  [
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual-bulkhead",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-69999996d5-xj285",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  [
+                                           "",
+                                           "== io-bound / mvc-virtual-bulkhead / run 1 ==",
+                                           "step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped",
+                                           "step_0050       50     50.0     301.1     301.6     302.1   0.00        0",
+                                           "step_0100      100    100.0     300.8     301.0     301.5   0.00        0",
+                                           "step_0150      150    150.0     300.7     300.9     301.4   0.00        0",
+                                           "step_0200      200    170.0    1269.5    1295.3    1299.6  13.62      145",
+                                           "step_0300      300    170.0    1284.0    1296.6    1300.0  42.47      202",
+                                           "step_0400      400    170.0    1283.2    1297.0    1300.1  56.90      251",
+                                           "step_0600      600    170.0    1284.6    1299.3    1300.7  71.29      355",
+                                           0
+                                       ],
+                           "restarts":  "0",
+                           "start":  1795524782,
+                           "end":  1795525235
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-platform",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-platform-78dc7dcdbc-qlqxm",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  [
+                                           "",
+                                           "== io-bound / mvc-platform / run 1 ==",
+                                           "step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped",
+                                           "step_0050       50     50.0     301.1     301.6     302.5   0.00        0",
+                                           "step_0100      100    100.0     300.8     301.0     301.5   0.00        0",
+                                           "step_0150      150    150.0     300.7     300.9     301.5   0.00        0",
+                                           "step_0200      200    135.8    1865.3    3376.5    3514.5  21.61     1202",
+                                           "step_0300      300    125.6    5382.1    9013.5    9029.6  36.86     4550",
+                                           "step_0400      400    125.6    7548.3    9027.1    9055.7  37.47     8960",
+                                           "step_0600      600    125.6    9019.3    9029.8    9033.4  38.88    17753",
+                                           0
+                                       ],
+                           "restarts":  "4",
+                           "start":  1795525311,
+                           "end":  1795525767
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "io-bound",
+                           "pod":  "app-webflux-87f9b6db-4ng6h",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  [
+                                           "",
+                                           "== io-bound / webflux / run 1 ==",
+                                           "step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped",
+                                           "step_0050       50     50.0     300.9     301.3     301.8   0.00        0",
+                                           "step_0100      100    100.0     300.7     300.9     301.3   0.00        0",
+                                           "step_0150      150    150.0     300.6     300.7     301.1   0.00        0",
+                                           "step_0200      200    200.0     300.5     300.7     301.1   0.00        0",
+                                           "step_0300      300    300.0     300.5     300.6     301.1   0.00        0",
+                                           "step_0400      400    400.0     300.5     300.6     301.4   0.00        0",
+                                           "step_0600      600    600.0     300.5     300.7     302.3   0.00        0",
+                                           0
+                                       ],
+                           "restarts":  "0",
+                           "start":  1795525842,
+                           "end":  1795526293
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-687cf99b76-757hl",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  [
+                                           "",
+                                           "== io-bound / mvc-virtual / run 1 ==",
+                                           "step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped",
+                                           "step_0050       50     50.0     301.1     301.6     302.3   0.00        0",
+                                           "step_0100      100    100.0     300.8     301.0     301.8   0.00        0",
+                                           "step_0150      150    150.0     300.7     300.8     301.3   0.00        0",
+                                           "step_0200      200    200.0     300.6     300.8     301.5   0.00        0",
+                                           "step_0300      300    300.0     300.6     300.8     301.8   0.00        0",
+                                           "step_0400      400    400.0     300.6     300.8     302.0   0.00        0",
+                                           "step_0600      600    600.0     300.6     300.8     302.3   0.00        0",
+                                           0
+                                       ],
+                           "restarts":  "0",
+                           "start":  1795526377,
+                           "end":  1795526828
+                       }
+                   ],
+    "finished_at":  "2026-11-24T08:27:48.3766198-05:00"
+}
