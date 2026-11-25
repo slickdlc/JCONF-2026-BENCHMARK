@@ -88,7 +88,7 @@ if ($ctx -notmatch [regex]::Escape($ProjectId)) {
 }
 & kubectl get nodes -L bench-role,node.kubernetes.io/instance-type
 if ($LASTEXITCODE -ne 0) { throw "Cannot reach the cluster." }
-if ((git status --porcelain | Out-String).Trim()) {
+if ((git status --porcelain --untracked-files=no | Out-String).Trim()) {
     Write-Host "WARNING: uncommitted changes -> manifest will be marked DIRTY. Commit first for traceability." -ForegroundColor Yellow
 }
 

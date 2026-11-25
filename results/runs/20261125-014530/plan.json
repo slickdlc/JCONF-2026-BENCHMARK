@@ -1,0 +1,74 @@
+{
+ "baseline": "20261124-222519",
+ "baseline_dir": "results/runs/20261124-222519",
+ "baseline_git_sha": "196234a",
+ "baseline_images": {
+  "mvc-virtual": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+  "mvc-virtual-bulkhead": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+  "mvc-platform": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+  "webflux": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7"
+ },
+ "runs": 3,
+ "items": [
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 1,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 2,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 3,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 1,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 2,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 3,
+   "steps": [
+    1200
+   ],
+   "warmup_rate": 1000,
+   "reason": "extend above 1000 (no knee yet)"
+  }
+ ]
+}

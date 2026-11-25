@@ -1,0 +1,66 @@
+﻿{
+    "runset":  "20261125-014530",
+    "git_sha":  "196234a",
+    "git_dirty":  true,
+    "seed":  17451,
+    "runs":  3,
+    "profiles":  [
+                     "mvc-platform",
+                     "mvc-virtual",
+                     "mvc-virtual-bulkhead",
+                     "webflux"
+                 ],
+    "scenarios":  [
+                      "io-bound",
+                      "cpu-bound",
+                      "db-pool",
+                      "streaming-sse"
+                  ],
+    "bulkhead_permits":  50,
+    "started_at":  "2026-11-25T01:46:09.7918647-05:00",
+    "nodes":  "NAME                                             STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME    BENCH-ROLE   INSTANCE-TYPE\r\ngke-benchmark-gke-benchmark-pool-0b31685b-4k0n   Ready    \u003cnone\u003e   18h   v1.36.4-gke.2377000   10.10.0.2     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   sut          c4-standard-4\r\ngke-benchmark-gke-benchmark-pool-0b31685b-z2ft   Ready    \u003cnone\u003e   18h   v1.36.4-gke.2377000   10.10.0.3     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   infra        c4-standard-4\r\n",
+    "k8s_versions":  "{\r\n  \"clientVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"gitVersion\": \"v1.36.1\",\r\n    \"gitCommit\": \"756939600b9a7180fc2df6550a4585b638875e67\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-10-22T11:08:16Z\",\r\n    \"goVersion\": \"go1.27.3\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"windows/amd64\"\r\n  },\r\n  \"kustomizeVersion\": \"v5.8.1\",\r\n  \"serverVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"emulationMajor\": \"1\",\r\n    \"emulationMinor\": \"36\",\r\n    \"minCompatibilityMajor\": \"1\",\r\n    \"minCompatibilityMinor\": \"35\",\r\n    \"gitVersion\": \"v1.36.4-gke.2377000\",\r\n    \"gitCommit\": \"7645b03e8d0093c097a55fa9542fbe75fc393473\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-09-09T20:56:01Z\",\r\n    \"goVersion\": \"go1.26.5-X:boringcrypto\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"linux/amd64\"\r\n  }\r\n}\r\n",
+    "k6_version":  "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+    "images":  {
+                   "mvc-virtual":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                   "webflux":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7"
+               },
+    "executions":  [
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-74f54c4496-6jxzt",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1200",
+                           "warmup_rate":  "1000",
+                           "start":  1795589591,
+                           "end":  1795589698
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "io-bound",
+                           "pod":  "app-webflux-5bd59d675c-fjlql",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1200",
+                           "warmup_rate":  "1000",
+                           "start":  1795589771,
+                           "end":  1795589877
+                       }
+                   ],
+    "baseline":  "20261124-222519",
+    "baseline_dir":  "results/runs/20261124-222519",
+    "baseline_git_sha":  "196234a",
+    "downstream_max_clean_rps":  3600
+}

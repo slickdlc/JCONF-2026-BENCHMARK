@@ -1,0 +1,581 @@
+﻿{
+    "runset":  "20261124-222519",
+    "git_sha":  "196234a",
+    "git_dirty":  true,
+    "seed":  619581,
+    "runs":  3,
+    "profiles":  [
+                     "mvc-platform",
+                     "mvc-virtual",
+                     "mvc-virtual-bulkhead",
+                     "webflux"
+                 ],
+    "scenarios":  [
+                      "io-bound",
+                      "cpu-bound",
+                      "db-pool",
+                      "streaming-sse"
+                  ],
+    "bulkhead_permits":  50,
+    "started_at":  "2026-11-24T22:25:57.0364289-05:00",
+    "nodes":  "NAME                                             STATUS   ROLES    AGE   VERSION               INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                             KERNEL-VERSION      CONTAINER-RUNTIME    BENCH-ROLE   INSTANCE-TYPE\r\ngke-benchmark-gke-benchmark-pool-0b31685b-4k0n   Ready    \u003cnone\u003e   14h   v1.36.4-gke.2377000   10.10.0.2     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   sut          c4-standard-4\r\ngke-benchmark-gke-benchmark-pool-0b31685b-z2ft   Ready    \u003cnone\u003e   14h   v1.36.4-gke.2377000   10.10.0.3     \u003cnone\u003e        Container-Optimized OS from Google   6.12.110+ (amd64)   containerd://2.2.7   infra        c4-standard-4\r\n",
+    "k8s_versions":  "{\r\n  \"clientVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"gitVersion\": \"v1.36.1\",\r\n    \"gitCommit\": \"756939600b9a7180fc2df6550a4585b638875e67\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-10-22T11:08:16Z\",\r\n    \"goVersion\": \"go1.27.3\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"windows/amd64\"\r\n  },\r\n  \"kustomizeVersion\": \"v5.8.1\",\r\n  \"serverVersion\": {\r\n    \"major\": \"1\",\r\n    \"minor\": \"36\",\r\n    \"emulationMajor\": \"1\",\r\n    \"emulationMinor\": \"36\",\r\n    \"minCompatibilityMajor\": \"1\",\r\n    \"minCompatibilityMinor\": \"35\",\r\n    \"gitVersion\": \"v1.36.4-gke.2377000\",\r\n    \"gitCommit\": \"7645b03e8d0093c097a55fa9542fbe75fc393473\",\r\n    \"gitTreeState\": \"clean\",\r\n    \"buildDate\": \"2026-09-09T20:56:01Z\",\r\n    \"goVersion\": \"go1.26.5-X:boringcrypto\",\r\n    \"compiler\": \"gc\",\r\n    \"platform\": \"linux/amd64\"\r\n  }\r\n}\r\n",
+    "k6_version":  "k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)",
+    "images":  {
+                   "mvc-virtual":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                   "mvc-virtual-bulkhead":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                   "mvc-platform":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                   "webflux":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7"
+               },
+    "executions":  [
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-virtual-69749cb696-shhhg",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795577578,
+                           "end":  1795577925
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-57b997dd56-bqmpq",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795577990,
+                           "end":  1795578157
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-virtual-8b9cfb584-xpq2f",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795578220,
+                           "end":  1795578389
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-mvc-virtual-68cccfbd48-87mmf",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795578450,
+                           "end":  1795578832
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-virtual-bulkhead",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-5bf966d95c-l5f5t",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "50,100,150,200,300,400,600",
+                           "warmup_rate":  "",
+                           "start":  1795578905,
+                           "end":  1795579358
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-platform",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-platform-6d5897b566-x2qzw",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795579433,
+                           "end":  1795579602
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-platform",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-platform-5f755f8c69-sbb9f",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "200,300,400,600",
+                           "warmup_rate":  "150",
+                           "start":  1795579665,
+                           "end":  1795579960
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "mvc-platform",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-platform-6dbf8485d6-vmzqg",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795580020,
+                           "end":  1795580367
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "io-bound",
+                           "pod":  "app-webflux-7ccfffb85b-6spmc",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795580445,
+                           "end":  1795580611
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "db-pool",
+                           "pod":  "app-webflux-574f64cc8b-cctwk",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795580674,
+                           "end":  1795580843
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-webflux-7b98f64f67-68n5w",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795580907,
+                           "end":  1795581289
+                       },
+                       {
+                           "run":  1,
+                           "profile":  "webflux",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-webflux-664674b666-j64p4",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795581351,
+                           "end":  1795581698
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "webflux",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-webflux-77f5dc8664-999hg",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795581779,
+                           "end":  1795582161
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "webflux",
+                           "scenario":  "db-pool",
+                           "pod":  "app-webflux-8469978bfd-vv5gq",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795582224,
+                           "end":  1795582393
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "webflux",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-webflux-66445f6cf5-mst85",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795582460,
+                           "end":  1795582806
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "webflux",
+                           "scenario":  "io-bound",
+                           "pod":  "app-webflux-795c597654-9n9tx",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795582874,
+                           "end":  1795583040
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-platform",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-platform-758dccd5fb-lhl9q",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "200,300,400,600",
+                           "warmup_rate":  "150",
+                           "start":  1795583119,
+                           "end":  1795583414
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-platform",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-platform-7c4b8c68f7-hvqqw",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795583477,
+                           "end":  1795583824
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-platform",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-platform-f4758dff-mxc5k",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795583888,
+                           "end":  1795584058
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-55769584b9-kvnfd",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795584132,
+                           "end":  1795584299
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-virtual-56dcb65566-4gx6b",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795584361,
+                           "end":  1795584530
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-mvc-virtual-667d646d75-v8pmp",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795584591,
+                           "end":  1795584973
+                       },
+                       {
+                           "run":  2,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-virtual-75fd84d888-hg7rj",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795585039,
+                           "end":  1795585386
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "webflux",
+                           "scenario":  "db-pool",
+                           "pod":  "app-webflux-6849b8674d-qsvrf",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795585460,
+                           "end":  1795585629
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "webflux",
+                           "scenario":  "io-bound",
+                           "pod":  "app-webflux-58476b65b9-j2242",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795585695,
+                           "end":  1795585862
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "webflux",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-webflux-5556bc88d9-ww9sw",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795585925,
+                           "end":  1795586272
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "webflux",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-webflux-678fbddf4f-gptfr",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795586337,
+                           "end":  1795586719
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-platform",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-platform-6c5b7c9cf9-vpc6t",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795586794,
+                           "end":  1795586963
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-platform",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-platform-f6d7d9b59-4slcw",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795587025,
+                           "end":  1795587372
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-platform",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-platform-5ccff49c77-8rd2z",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "200,300,400,600",
+                           "warmup_rate":  "150",
+                           "start":  1795587437,
+                           "end":  1795587732
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "db-pool",
+                           "pod":  "app-mvc-virtual-778465ddb4-l9qcz",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "600,800",
+                           "warmup_rate":  "400",
+                           "start":  1795587809,
+                           "end":  1795587978
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "io-bound",
+                           "pod":  "app-mvc-virtual-7f88ff949f-52kkq",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "800,1000",
+                           "warmup_rate":  "600",
+                           "start":  1795588051,
+                           "end":  1795588217
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "cpu-bound",
+                           "pod":  "app-mvc-virtual-864449b6b9-xrtcz",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "1000,1500,2000,2500,3000",
+                           "warmup_rate":  "600",
+                           "start":  1795588285,
+                           "end":  1795588633
+                       },
+                       {
+                           "run":  3,
+                           "profile":  "mvc-virtual",
+                           "scenario":  "streaming-sse",
+                           "pod":  "app-mvc-virtual-866fcb74d-lx4rt",
+                           "image":  "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+                           "k6_exit":  0,
+                           "restarts":  "0",
+                           "restart_epochs":  [
+
+                                              ],
+                           "steps":  "120,160,200",
+                           "warmup_rate":  "80",
+                           "start":  1795588703,
+                           "end":  1795589087
+                       }
+                   ],
+    "baseline":  "20261124-090229",
+    "baseline_dir":  "results/runs/20261124-090229",
+    "baseline_git_sha":  "ce2a108",
+    "downstream_max_clean_rps":  3000,
+    "finished_at":  "2026-11-25T01:45:24.0428668-05:00"
+}

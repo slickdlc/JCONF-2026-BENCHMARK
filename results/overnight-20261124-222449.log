@@ -1,0 +1,504 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261124222449
+Username: DESKTOP-601FK7O\hansbdlca
+RunAs User: DESKTOP-601FK7O\hansbdlca
+Configuration Name: 
+Machine: DESKTOP-601FK7O (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 19032
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+
+>>> [22:24:49] Pre-flight
+kubectl context: gke_project-0dc7f3d8-9052-49e0-96f_us-central1-a_benchmark-gke   images: digests of results/runs/20261124-090229   baseline: results/runs/20261124-090229
+
+WARNING: uncommitted changes -> run sets will be marked DIRTY.
+
+>>> [22:24:50] Deploying k8s/gcp manifests with the baseline images (digests of results/runs/20261124-090229)
+Image OK: us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b (sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b)
+Image OK: us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb (sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb)
+Image OK: us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7 (sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7)
+Labelling gke-benchmark-gke-benchmark-pool-0b31685b-4k0n as bench-role=sut; others as bench-role=infra
+==========================================================
+ Deploying Benchmark Infrastructure to GKE
+ Image Registry: us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images
+==========================================================
+Applying shared base infra (PostgreSQL, WireMock, Monitoring) from k8s/gcp...
+
+
+
+
+Waiting for PostgreSQL & WireMock rollout in GKE...
+
+
+
+
+Deploying app-mvc-platform to GKE with image from Artifact Registry (k8s/gcp)...
+
+
+Deploying app-mvc-virtual to GKE with image from Artifact Registry (k8s/gcp)...
+
+
+Deploying app-webflux to GKE with image from Artifact Registry (k8s/gcp)...
+
+Apps deployed at 0 replicas (the benchmark runner starts them one by one).
+
+==========================================================
+ All benchmark services are running and healthy on GKE!
+==========================================================
+
+>>> [22:25:19] Attempt 1/3 - planning against results/runs/20261124-090229
+
+Incremental plan against baseline 20261124-090229 (runs=3)
+scenario       profile                run  steps                             warm-up  reason
+io-bound       mvc-platform             1  200,300,400,600                       150  re-run steps invalidated in the baseline (pod restart / k6 failure)
+io-bound       mvc-platform             2  200,300,400,600                       150  re-run steps invalidated in the baseline (pod restart / k6 failure)
+io-bound       mvc-platform             3  200,300,400,600                       150  re-run steps invalidated in the baseline (pod restart / k6 failure)
+io-bound       mvc-virtual              1  800,1000,1200                         600  extend above 600 (no knee yet)
+io-bound       mvc-virtual              2  800,1000,1200                         600  extend above 600 (no knee yet)
+io-bound       mvc-virtual              3  800,1000,1200                         600  extend above 600 (no knee yet)
+io-bound       mvc-virtual-bulkhead     1  50,100,150,200,300,400,600        default  no valid baseline execution
+io-bound       webflux                  1  800,1000,1200                         600  extend above 600 (no knee yet)
+io-bound       webflux                  2  800,1000,1200                         600  extend above 600 (no knee yet)
+io-bound       webflux                  3  800,1000,1200                         600  extend above 600 (no knee yet)
+cpu-bound      mvc-platform             1  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      mvc-platform             2  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      mvc-platform             3  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      mvc-virtual              1  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      mvc-virtual              2  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      mvc-virtual              3  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      webflux                  1  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      webflux                  2  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+cpu-bound      webflux                  3  1000,1500,2000,2500,3000              600  extend above 600 (no knee yet)
+db-pool        mvc-platform             1  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        mvc-platform             2  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        mvc-platform             3  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        mvc-virtual              1  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        mvc-virtual              2  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        mvc-virtual              3  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        webflux                  1  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        webflux                  2  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+db-pool        webflux                  3  600,800                               400  re-run steps invalidated in the baseline (pod restart / k6 failure)
+streaming-sse  mvc-virtual              1  120,160,200                            80  extend above 80 (no knee yet)
+streaming-sse  mvc-virtual              2  120,160,200                            80  extend above 80 (no knee yet)
+streaming-sse  mvc-virtual              3  120,160,200                            80  extend above 80 (no knee yet)
+streaming-sse  webflux                  1  120,160,200                            80  extend above 80 (no knee yet)
+streaming-sse  webflux                  2  120,160,200                            80  extend above 80 (no knee yet)
+streaming-sse  webflux                  3  120,160,200                            80  extend above 80 (no knee yet)
+-> 34 executions, ~201 min (incl. warm-up and ~60 s pod restart each)
+Plan written: C:\Users\Intel\AppData\Local\Temp\overnight-plan-19032.json
+
+==========================================================
+ In-Cluster GKE Benchmark Runner v3
+ RunSet:    20261124-222519   (git 196234a DIRTY)
+ Profiles:  mvc-platform, mvc-virtual, mvc-virtual-bulkhead, webflux
+ Scenarios: io-bound, cpu-bound, db-pool, streaming-sse
+ Runs:      3   Seed: 619581   Executions: 34
+ Baseline:  results/runs/20261124-090229 (valid steps reused)
+==========================================================
+WARNING: working tree has uncommitted changes. Results will not map to a commit.
+Updating k6-scripts ConfigMap from load-tests/gcp/...
+k6-runner pod: k6-runner-5757d54544-s2l27
+
+[0] Validating downstream capacity (WireMock) up to 3600 rps ...
+
+== downstream-validation / wiremock / run 0 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0300      300    300.0     200.2     300.3     300.3   0.00        0
+step_0600      600    600.0     200.2     300.2     300.3   0.00        0
+step_0900      900    900.0     200.2     300.2     300.3   0.00        0
+step_1200     1200   1200.0     200.2     300.3     300.4   0.00        0
+step_1800     1800   1800.0     200.2     300.3     300.8   0.00        0
+step_2400     2400   2400.0     200.2     300.3     301.4   0.00        0
+step_3000     3000   3000.0     200.2     300.4     307.9   0.00        0
+step_3600     3600   3600.0     200.2     300.5     344.6   0.00        0
+
+WireMock is clean up to 3000 rps -> io-bound steps above 1000 rps are dropped.
+
+=== [1/34] run 1/3 | mvc-virtual | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-virtual / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.3   0.00        0
+step_1500     1500   1500.0       0.8       1.2       3.0   0.00        0
+step_2000     2000   2000.0       0.8       3.3      11.5   0.00        0
+step_2500     2500   2495.2       3.3      82.5     109.8   0.00      219
+step_3000     3000   2579.5     385.2     410.8     456.3   0.00    18923
+  -> done (k6 exit=0, restarts=0, sut cpu=1.083 cores, throttled=3.69s, pg cpu=0.015)
+
+=== [2/34] run 1/3 | mvc-virtual | io-bound | steps 800,1000 ===
+
+== io-bound / mvc-virtual / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.6     300.9     307.8   0.00        0
+step_1000     1000   1000.0     300.7     301.0     307.3   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.757 cores, throttled=11.761s, pg cpu=0.016)
+
+=== [3/34] run 1/3 | mvc-virtual | db-pool | steps 600,800 ===
+
+== db-pool / mvc-virtual / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    523.8    2376.0    3018.1    3041.0   0.94     3205
+step_0800      800    524.3    3013.1    3052.8    3064.5   1.01    12165
+  -> done (k6 exit=0, restarts=0, sut cpu=0.233 cores, throttled=1.881s, pg cpu=0.042)
+
+=== [4/34] run 1/3 | mvc-virtual | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / mvc-virtual / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5016.6    5029.0    5033.5   0.00        0
+step_0160      160    160.0    5020.8    5044.4    5049.2   0.00        0
+step_0200      200    200.0    5025.2    5048.2    5069.0   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.294 cores, throttled=0s, pg cpu=0.015)
+
+=== [5/34] run 1/3 | mvc-virtual-bulkhead | io-bound | steps 50,100,150,200,300,400,600 ===
+
+== io-bound / mvc-virtual-bulkhead / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0050       50     50.0     301.1     301.6     302.5   0.00        0
+step_0100      100    100.0     300.8     301.0     301.7   0.00        0
+step_0150      150    150.0     300.7     300.8     301.4   0.00        0
+step_0200      200    170.0    1282.5    1297.4    1300.1  13.61      145
+step_0300      300    170.0    1284.3    1295.8    1299.6  42.50      192
+step_0400      400    170.0    1285.0    1296.9    1300.0  56.92      244
+step_0600      600    170.0    1278.0    1297.6    1300.7  71.24      401
+  -> done (k6 exit=0, restarts=0, sut cpu=0.165 cores, throttled=0.003s, pg cpu=0.014)
+
+=== [6/34] run 1/3 | mvc-platform | db-pool | steps 600,800 ===
+
+== db-pool / mvc-platform / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    526.1    2368.6    3041.4    3118.0   0.00     3327
+step_0800      800    526.0    3031.3    3115.9    3192.6   0.00    12329
+  -> done (k6 exit=0, restarts=0, sut cpu=0.178 cores, throttled=1.083s, pg cpu=0.042)
+
+=== [7/34] run 1/3 | mvc-platform | io-bound | steps 200,300,400,600 ===
+
+== io-bound / mvc-platform / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0200      200    183.8    2717.6    4769.6    4953.0   0.00      730
+step_0300      300    198.9    8115.7    9015.3    9024.9   0.00     4551
+step_0400      400    198.9    8971.7    9020.4    9028.2   0.00     9051
+step_0600      600    198.9    8989.5    9031.8    9037.9   0.00    18051
+  -> done (k6 exit=0, restarts=0, sut cpu=0.19 cores, throttled=0.74s, pg cpu=0.014)
+
+=== [8/34] run 1/3 | mvc-platform | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-platform / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.5   0.00        0
+step_1500     1500   1500.0       0.8       1.1       2.6   0.00        0
+step_2000     2000   2000.2       0.8       1.4       5.2   0.00        0
+step_2500     2500   2053.6     471.1     572.5     722.6   0.00    20087
+step_3000     3000   2029.6     484.1     581.5     722.6   0.00    43697
+  -> done (k6 exit=0, restarts=0, sut cpu=1.177 cores, throttled=158.096s, pg cpu=0.015)
+
+=== [9/34] run 1/3 | webflux | io-bound | steps 800,1000 ===
+
+== io-bound / webflux / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.5     300.6     303.6   0.00        0
+step_1000     1000   1000.0     300.5     300.8     307.3   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.333 cores, throttled=2.749s, pg cpu=0.016)
+
+=== [10/34] run 1/3 | webflux | db-pool | steps 600,800 ===
+
+== db-pool / webflux / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    516.2    2581.0    3126.0    3136.1   0.00     3771
+step_0800      800    516.5    3095.6    3110.3    3114.5   0.00    12757
+  -> done (k6 exit=0, restarts=0, sut cpu=0.292 cores, throttled=0.896s, pg cpu=0.042)
+
+=== [11/34] run 1/3 | webflux | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / webflux / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5035.1    5047.5    5050.6   0.00        0
+step_0160      160    160.0    5023.6    5045.4    5065.3   0.00        0
+step_0200      200    200.0    5019.5    5033.2    5039.4   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.306 cores, throttled=0s, pg cpu=0.015)
+
+=== [12/34] run 1/3 | webflux | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / webflux / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.2   0.00        0
+step_1500     1500   1500.0       0.8       1.2       2.9   0.00        0
+step_2000     2000   2000.0       0.9       2.2       7.5   0.00        0
+step_2500     2500   2500.0       3.3      19.4      32.5   0.00        0
+step_3000     3000   2593.7     371.8     479.1     495.0   0.00    18282
+  -> done (k6 exit=0, restarts=0, sut cpu=1.092 cores, throttled=12.036s, pg cpu=0.015)
+
+=== [13/34] run 2/3 | webflux | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / webflux / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5027.8    5040.1    5041.7   0.00        0
+step_0160      160    160.0    5016.4    5030.9    5036.1   0.00        0
+step_0200      200    200.0    5017.7    5026.6    5030.4   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.245 cores, throttled=0s, pg cpu=0.015)
+
+=== [14/34] run 2/3 | webflux | db-pool | steps 600,800 ===
+
+== db-pool / webflux / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    520.8    2496.1    3100.5    3114.3   0.00     3565
+step_0800      800    521.9    3059.3    3086.2    3097.7   0.00    12515
+  -> done (k6 exit=0, restarts=0, sut cpu=0.268 cores, throttled=1.946s, pg cpu=0.044)
+
+=== [15/34] run 2/3 | webflux | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / webflux / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.2   0.00        0
+step_1500     1500   1500.0       0.8       1.2       3.1   0.00        0
+step_2000     2000   2000.0       0.8       2.0       6.3   0.00        0
+step_2500     2500   2499.8       2.7      13.4      21.7   0.00        0
+step_3000     3000   2650.0     369.9     410.9     448.4   0.00    15749
+  -> done (k6 exit=0, restarts=0, sut cpu=1.075 cores, throttled=5.465s, pg cpu=0.015)
+
+=== [16/34] run 2/3 | webflux | io-bound | steps 800,1000 ===
+
+== io-bound / webflux / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.5     300.6     303.8   0.00        0
+step_1000     1000   1000.0     300.5     300.7     306.0   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.311 cores, throttled=5.622s, pg cpu=0.016)
+
+=== [17/34] run 2/3 | mvc-platform | io-bound | steps 200,300,400,600 ===
+
+== io-bound / mvc-platform / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0200      200    183.8    2719.9    4774.4    4966.8   0.00      731
+step_0300      300    198.8    8097.0    9016.0    9026.0   0.00     4553
+step_0400      400    198.9    8978.2    9018.1    9026.0   0.00     9050
+step_0600      600    198.9    8989.7    9027.8    9032.6   0.00    18051
+  -> done (k6 exit=0, restarts=0, sut cpu=0.19 cores, throttled=0.084s, pg cpu=0.014)
+
+=== [18/34] run 2/3 | mvc-platform | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-platform / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.5   0.00        0
+step_1500     1500   1500.0       0.8       1.1       2.7   0.00        0
+step_2000     2000   2000.0       0.8       3.2      42.5   0.00        1
+step_2500     2500   2109.9     453.3     554.1     693.7   0.00    17553
+step_3000     3000   2121.2     465.4     564.0     688.8   0.00    39544
+  -> done (k6 exit=0, restarts=0, sut cpu=1.091 cores, throttled=179.631s, pg cpu=0.015)
+
+=== [19/34] run 2/3 | mvc-platform | db-pool | steps 600,800 ===
+
+== db-pool / mvc-platform / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    526.3    2379.6    3043.1    3117.0   0.00     3318
+step_0800      800    526.0    3031.5    3117.2    3195.5   0.00    12330
+  -> done (k6 exit=0, restarts=0, sut cpu=0.171 cores, throttled=1.243s, pg cpu=0.044)
+
+=== [20/34] run 2/3 | mvc-virtual | io-bound | steps 800,1000 ===
+
+== io-bound / mvc-virtual / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.7     301.0     307.4   0.00        0
+step_1000     1000   1000.0     300.7     301.1     308.7   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.764 cores, throttled=7.589s, pg cpu=0.016)
+
+=== [21/34] run 2/3 | mvc-virtual | db-pool | steps 600,800 ===
+
+== db-pool / mvc-virtual / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    523.8    2390.4    3045.0    3063.1   0.80     3240
+step_0800      800    524.1    3008.4    3052.5    3064.3   1.02    12172
+  -> done (k6 exit=0, restarts=0, sut cpu=0.217 cores, throttled=0.91s, pg cpu=0.043)
+
+=== [22/34] run 2/3 | mvc-virtual | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / mvc-virtual / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5016.5    5030.6    5037.4   0.00        0
+step_0160      160    160.0    5021.1    5043.5    5050.3   0.00        0
+step_0200      200    200.0    5023.9    5050.5    5072.9   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.306 cores, throttled=0s, pg cpu=0.015)
+
+=== [23/34] run 2/3 | mvc-virtual | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-virtual / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.4   0.00        0
+step_1500     1500   1500.0       0.8       1.4       4.7   0.00        0
+step_2000     2000   2000.0       0.8       2.9       8.6   0.00        0
+step_2500     2500   2500.0       1.4      20.3      44.0   0.00        0
+step_3000     3000   2621.4     378.7     408.9     451.0   0.00    17037
+  -> done (k6 exit=0, restarts=0, sut cpu=1.073 cores, throttled=1.341s, pg cpu=0.015)
+
+=== [24/34] run 3/3 | webflux | db-pool | steps 600,800 ===
+
+== db-pool / webflux / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    521.4    2484.9    3102.4    3112.0   0.00     3536
+step_0800      800    522.2    3057.8    3073.7    3078.3   0.00    12501
+  -> done (k6 exit=0, restarts=0, sut cpu=0.266 cores, throttled=4.246s, pg cpu=0.045)
+
+=== [25/34] run 3/3 | webflux | io-bound | steps 800,1000 ===
+
+== io-bound / webflux / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.5     300.6     303.9   0.00        0
+step_1000     1000   1000.0     300.5     300.7     305.6   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.303 cores, throttled=7.344s, pg cpu=0.016)
+
+=== [26/34] run 3/3 | webflux | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / webflux / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.6   0.00        0
+step_1500     1500   1500.0       0.8       1.1       2.8   0.00        0
+step_2000     2000   2000.0       0.8       1.8       5.7   0.00        0
+step_2500     2500   2500.0       2.6      15.9      28.5   0.00        0
+step_3000     3000   2647.0     362.0     442.3     458.7   0.00    15881
+  -> done (k6 exit=0, restarts=0, sut cpu=1.064 cores, throttled=10.312s, pg cpu=0.015)
+
+=== [27/34] run 3/3 | webflux | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / webflux / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5026.6    5039.0    5044.2   0.00        0
+step_0160      160    160.0    5017.8    5037.1    5044.5   0.00        0
+step_0200      200    200.0    5019.1    5032.7    5036.9   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.247 cores, throttled=0s, pg cpu=0.015)
+
+=== [28/34] run 3/3 | mvc-platform | db-pool | steps 600,800 ===
+
+== db-pool / mvc-platform / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    525.9    2378.7    3108.7    3125.9   0.00     3335
+step_0800      800    525.9    3031.2    3116.8    3193.6   0.00    12333
+  -> done (k6 exit=0, restarts=0, sut cpu=0.169 cores, throttled=0.057s, pg cpu=0.044)
+
+=== [29/34] run 3/3 | mvc-platform | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-platform / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.6   0.00        0
+step_1500     1500   1500.0       0.8       1.1       2.6   0.00        0
+step_2000     2000   2000.0       0.8       2.0      11.3   0.00        0
+step_2500     2500   2124.1     451.2     551.1     677.1   0.00    16917
+step_3000     3000   2129.9     464.1     567.2     695.5   0.00    39155
+  -> done (k6 exit=0, restarts=0, sut cpu=1.111 cores, throttled=175.885s, pg cpu=0.015)
+
+=== [30/34] run 3/3 | mvc-platform | io-bound | steps 200,300,400,600 ===
+
+== io-bound / mvc-platform / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0200      200    183.8    2716.1    4772.5    4954.5   0.00      730
+step_0300      300    198.9    8128.9    9013.3    9019.2   0.00     4550
+step_0400      400    198.9    8994.3    9011.3    9017.1   0.00     9051
+step_0600      600    198.9    8993.2    9019.9    9024.4   0.00    18050
+  -> done (k6 exit=0, restarts=0, sut cpu=0.181 cores, throttled=0.705s, pg cpu=0.014)
+
+=== [31/34] run 3/3 | mvc-virtual | db-pool | steps 600,800 ===
+
+== db-pool / mvc-virtual / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0600      600    524.2    2383.8    3049.9    3066.7   0.72     3243
+step_0800      800    524.6    3003.2    3051.2    3059.5   1.05    12143
+  -> done (k6 exit=0, restarts=0, sut cpu=0.209 cores, throttled=0.403s, pg cpu=0.043)
+
+=== [32/34] run 3/3 | mvc-virtual | io-bound | steps 800,1000 ===
+
+== io-bound / mvc-virtual / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0800      800    800.0     300.7     301.0     306.9   0.00        0
+step_1000     1000   1000.0     300.7     301.2     308.5   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.772 cores, throttled=10.056s, pg cpu=0.017)
+
+=== [33/34] run 3/3 | mvc-virtual | cpu-bound | steps 1000,1500,2000,2500,3000 ===
+
+== cpu-bound / mvc-virtual / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1000     1000   1000.0       0.8       1.1       2.1   0.00        0
+step_1500     1500   1500.0       0.8       1.1       2.9   0.00        0
+step_2000     2000   2000.0       0.8       2.2       6.2   0.00        0
+step_2500     2500   2500.0       1.2      10.6      28.3   0.00        0
+step_3000     3000   2659.9     369.9     406.5     442.2   0.00    15372
+  -> done (k6 exit=0, restarts=0, sut cpu=1.048 cores, throttled=4.186s, pg cpu=0.015)
+
+=== [34/34] run 3/3 | mvc-virtual | streaming-sse | steps 120,160,200 ===
+
+== streaming-sse / mvc-virtual / run 3 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0120      120    120.0    5015.6    5029.1    5036.3   0.00        0
+step_0160      160    160.0    5016.9    5039.4    5046.1   0.00        0
+step_0200      200    200.0    5022.6    5049.3    5054.2   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.269 cores, throttled=0s, pg cpu=0.015)
+
+All runs finished. Analysing results\runs\20261124-222519 ...
+
+Report: results\runs\20261124-222519/report.md  |  Charts: results\runs\20261124-222519/charts/
+Report merges baseline results/runs/20261124-090229 (valid steps) + this run set (new/re-run steps).
+
+>>> [01:45:30] Attempt 2/3 - planning against results/runs/20261124-222519
+
+Incremental plan against baseline 20261124-222519 (runs=3)
+scenario       profile                run  steps                             warm-up  reason
+io-bound       mvc-virtual              1  1200                                 1000  extend above 1000 (no knee yet)
+io-bound       mvc-virtual              2  1200                                 1000  extend above 1000 (no knee yet)
+io-bound       mvc-virtual              3  1200                                 1000  extend above 1000 (no knee yet)
+io-bound       webflux                  1  1200                                 1000  extend above 1000 (no knee yet)
+io-bound       webflux                  2  1200                                 1000  extend above 1000 (no knee yet)
+io-bound       webflux                  3  1200                                 1000  extend above 1000 (no knee yet)
+-> 6 executions, ~18 min (incl. warm-up and ~60 s pod restart each)
+Plan written: C:\Users\Intel\AppData\Local\Temp\overnight-plan-19032.json
+
+==========================================================
+ In-Cluster GKE Benchmark Runner v3
+ RunSet:    20261125-014530   (git 196234a DIRTY)
+ Profiles:  mvc-platform, mvc-virtual, mvc-virtual-bulkhead, webflux
+ Scenarios: io-bound, cpu-bound, db-pool, streaming-sse
+ Runs:      3   Seed: 17451   Executions: 6
+ Baseline:  results/runs/20261124-222519 (valid steps reused)
+==========================================================
+WARNING: working tree has uncommitted changes. Results will not map to a commit.
+Updating k6-scripts ConfigMap from load-tests/gcp/...
+k6-runner pod: k6-runner-5dc57bfc9c-pgcpp
+
+[0] Validating downstream capacity (WireMock) up to 3600 rps ...
+
+== downstream-validation / wiremock / run 0 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_0300      300    300.0     200.2     300.2     300.3   0.00        0
+step_0600      600    600.0     200.2     300.2     300.3   0.00        0
+step_0900      900    900.0     200.2     300.2     300.3   0.00        0
+step_1200     1200   1200.0     200.2     300.2     300.4   0.00        0
+step_1800     1800   1800.0     200.2     300.3     300.6   0.00        0
+step_2400     2400   2400.0     200.2     300.3     303.3   0.00        0
+step_3000     3000   3000.0     200.2     300.4     304.7   0.00        0
+step_3600     3600   3600.0     200.2     300.4     331.2   0.00        0
+
+
+=== [1/6] run 1/3 | mvc-virtual | io-bound | steps 1200 ===
+
+== io-bound / mvc-virtual / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1200     1200   1200.0     300.8     305.3     322.2   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=1.241 cores, throttled=15.477s, pg cpu=0.017)
+
+=== [2/6] run 1/3 | webflux | io-bound | steps 1200 ===
+
+== io-bound / webflux / run 1 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1200     1200   1200.0     300.5     300.8     308.4   0.00        0
+  -> done (k6 exit=0, restarts=0, sut cpu=0.509 cores, throttled=2.521s, pg cpu=0.016)
+
+=== [3/6] run 2/3 | mvc-virtual | io-bound | steps 1200 ===
+
+== io-bound / mvc-virtual / run 2 ==
+step        target   ok_rps   p50(ms)   p95(ms)   p99(ms)   err%  dropped
+step_1200     1200   1200.0     300.9     306.9     321.9   0.00        0

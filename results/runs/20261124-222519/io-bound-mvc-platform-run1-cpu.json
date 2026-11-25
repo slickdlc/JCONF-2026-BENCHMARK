@@ -1,0 +1,26 @@
+﻿{
+    "sut":  {
+                "throttled_s":  0.74,
+                "usage_usec":  55938313,
+                "avg_cores":  0.19,
+                "nr_throttled":  8,
+                "throttled_usec":  740277,
+                "nr_periods":  2695
+            },
+    "postgres":  {
+                     "throttled_s":  0,
+                     "usage_usec":  4168463,
+                     "avg_cores":  0.014,
+                     "nr_throttled":  0,
+                     "throttled_usec":  0,
+                     "nr_periods":  271
+                 },
+    "wiremock":  {
+                     "throttled_s":  0,
+                     "usage_usec":  19626845,
+                     "avg_cores":  0.067,
+                     "nr_throttled":  0,
+                     "throttled_usec":  0,
+                     "nr_periods":  2616
+                 }
+}

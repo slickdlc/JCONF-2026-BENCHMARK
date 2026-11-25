@@ -131,7 +131,7 @@ try {
     Write-Host "kubectl context: $ctx   images: $ImagesLabel   baseline: $Baseline"
     & kubectl get nodes -L bench-role,node.kubernetes.io/instance-type
     if ($LASTEXITCODE -ne 0) { throw "Cannot reach the cluster (expired credentials?)." }
-    if ((git status --porcelain | Out-String).Trim()) {
+    if ((git status --porcelain --untracked-files=no | Out-String).Trim()) {
         Write-Host "WARNING: uncommitted changes -> run sets will be marked DIRTY." -ForegroundColor Yellow
     }
 

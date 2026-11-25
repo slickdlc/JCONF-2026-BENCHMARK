@@ -1,0 +1,438 @@
+{
+ "baseline": "20261124-090229",
+ "baseline_dir": "results/runs/20261124-090229",
+ "baseline_git_sha": "ce2a108",
+ "baseline_images": {
+  "webflux": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-webflux@sha256:899057afe072b9b451dc7022a111487504a331b98a75f7dcaedff79549c71fb7",
+  "mvc-platform": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-platform@sha256:98dffdcf7c62ef850cb6e1610d2b4efc02790fd05b105cf975fa1046fe06326b",
+  "mvc-virtual-bulkhead": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb",
+  "mvc-virtual": "us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images/benchmark-mvc-virtual@sha256:61d50fe8014d6f18b8e6fd151b341c8dc356f2ae3395a808137181a41fb121bb"
+ },
+ "runs": 3,
+ "items": [
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-platform",
+   "run": 1,
+   "steps": [
+    200,
+    300,
+    400,
+    600
+   ],
+   "warmup_rate": 150,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-platform",
+   "run": 2,
+   "steps": [
+    200,
+    300,
+    400,
+    600
+   ],
+   "warmup_rate": 150,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-platform",
+   "run": 3,
+   "steps": [
+    200,
+    300,
+    400,
+    600
+   ],
+   "warmup_rate": 150,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 1,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 2,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual",
+   "run": 3,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "mvc-virtual-bulkhead",
+   "run": 1,
+   "steps": [
+    50,
+    100,
+    150,
+    200,
+    300,
+    400,
+    600
+   ],
+   "warmup_rate": null,
+   "reason": "no valid baseline execution"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 1,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 2,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "io-bound",
+   "profile": "webflux",
+   "run": 3,
+   "steps": [
+    800,
+    1000,
+    1200
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-platform",
+   "run": 1,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-platform",
+   "run": 2,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-platform",
+   "run": 3,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-virtual",
+   "run": 1,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-virtual",
+   "run": 2,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "mvc-virtual",
+   "run": 3,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "webflux",
+   "run": 1,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "webflux",
+   "run": 2,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "cpu-bound",
+   "profile": "webflux",
+   "run": 3,
+   "steps": [
+    1000,
+    1500,
+    2000,
+    2500,
+    3000
+   ],
+   "warmup_rate": 600,
+   "reason": "extend above 600 (no knee yet)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-platform",
+   "run": 1,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-platform",
+   "run": 2,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-platform",
+   "run": 3,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-virtual",
+   "run": 1,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-virtual",
+   "run": 2,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "mvc-virtual",
+   "run": 3,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "webflux",
+   "run": 1,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "webflux",
+   "run": 2,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "db-pool",
+   "profile": "webflux",
+   "run": 3,
+   "steps": [
+    600,
+    800
+   ],
+   "warmup_rate": 400,
+   "reason": "re-run steps invalidated in the baseline (pod restart / k6 failure)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "mvc-virtual",
+   "run": 1,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "mvc-virtual",
+   "run": 2,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "mvc-virtual",
+   "run": 3,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "webflux",
+   "run": 1,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "webflux",
+   "run": 2,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  },
+  {
+   "scenario": "streaming-sse",
+   "profile": "webflux",
+   "run": 3,
+   "steps": [
+    120,
+    160,
+    200
+   ],
+   "warmup_rate": 80,
+   "reason": "extend above 80 (no knee yet)"
+  }
+ ]
+}

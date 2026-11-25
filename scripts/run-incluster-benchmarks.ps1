@@ -296,7 +296,8 @@ $RemoteDir = "/results/$RunSet"
 if ($PlanFile) { Copy-Item $PlanFile (Join-Path $LocalRunDir "plan.json") }
 
 $gitSha = ((& git rev-parse --short HEAD 2>$null) | Out-String).Trim()
-$gitDirty = [bool]((& git status --porcelain 2>$null) | Out-String).Trim()
+# Tracked files only: untracked results/ and overnight logs are not code changes.
+$gitDirty = [bool]((& git status --porcelain --untracked-files=no 2>$null) | Out-String).Trim()
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host " In-Cluster GKE Benchmark Runner v3" -ForegroundColor Cyan
