@@ -96,8 +96,11 @@ if ((git status --porcelain | Out-String).Trim()) {
 # 2. Deploy manifests (probes on :8090, new Prometheus targets) with baseline images
 # ------------------------------------------------------------------------------
 if (-not $SkipDeploy) {
-    Step "Deploying k8s/gcp manifests with images :$Tag"
-    & "$ScriptDir\deploy-gke.ps1" -ProjectId $ProjectId -Region $Region -Tag $Tag
+    # Deploy by DIGEST (exact measured images) from the baseline manifest; the git
+    # tag may not exist in the registry (images are re-tagged on every push).
+    $root = if ($baseManifest.baseline_dir) { $baseManifest.baseline_dir } else { $Baseline }
+    Step "Deploying k8s/gcp manifests with the image digests recorded in $root"
+    & "$ScriptDir\deploy-gke.ps1" -ProjectId $ProjectId -Region $Region -ImagesFromRunSet $root
     if (-not $?) { throw "deploy-gke.ps1 failed." }
 } else {
     Write-Host "Skipping deploy (-SkipDeploy)." -ForegroundColor DarkGray

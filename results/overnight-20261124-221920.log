@@ -1,0 +1,92 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261124221920
+Username: DESKTOP-601FK7O\hansbdlca
+RunAs User: DESKTOP-601FK7O\hansbdlca
+Configuration Name: 
+Machine: DESKTOP-601FK7O (Microsoft Windows NT 10.0.26300.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Process ID: 19032
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+
+>>> [22:19:20] Pre-flight
+kubectl context: gke_project-0dc7f3d8-9052-49e0-96f_us-central1-a_benchmark-gke   images: :ce2a108   baseline: results/runs/20261124-090229
+
+WARNING: uncommitted changes -> run sets will be marked DIRTY.
+
+>>> [22:19:22] Deploying k8s/gcp manifests with the baseline images (:ce2a108)
+python.exe : ERROR: (gcloud.artifacts.docker.images.describe) Image not found.
+At C:\Users\Intel\AppData\Local\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.ps1:120 char:3
++   & "$exe_path" $run_args_array
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: (gcloud....mage not found.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+A valid container image can be referenced by tag or digest, has the format of
+  LOCATION-docker.pkg.dev/PROJECT-ID/REPOSITORY-ID/IMAGE:tag
+  LOCATION-docker.pkg.dev/PROJECT-ID/REPOSITORY-ID/IMAGE@sha256:digest
+
+PS D:\Proyectos\Cncf\2026-11-22-slides> TerminatingError(): "Image benchmark-mvc-platform:ce2a108 not found in us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images. Run .\scripts\push-images-gke.ps1 first."
+ABORTED: Image benchmark-mvc-platform:ce2a108 not found in us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images. Run .\scripts\push-images-gke.ps1 first.
+
+# Overnight benchmark - 20261124-221920
+
+- **Status: ABORTED: Image benchmark-mvc-platform:ce2a108 not found in us-central1-docker.pkg.dev/project-0dc7f3d8-9052-49e0-96f/benchmark-images. Run .\scripts\push-images-gke.ps1 first.**
+- Started from baseline: `results/runs/20261124-090229`  (images `:ce2a108`)
+- Final run set: `results/runs/20261124-090229`
+- Total time: 00:00:06
+- Full report (merged chain): `results/runs/20261124-090229/report.md`  - charts in the same folder under `charts/`
+- Log: `results/overnight-20261124-221920.log`
+
+| attempt | run set | planned | executed | with restarts | duration | error |
+|--:|:--|--:|--:|--:|--:|:--|
+
+## Max sustainable throughput (merged)
+
+
+## cpu-bound
+
+| Model | Max sustainable (offered rps) | ok_rps at that step |
+|:--|--:|--:|
+| MVC Platform Threads | 600 | 600.0 |
+| MVC Virtual Threads | 100 | 100.0 |
+| WebFlux | 600 | 600.0 |
+
+## db-pool
+
+| Model | Max sustainable (offered rps) | ok_rps at that step |
+|:--|--:|--:|
+| MVC Platform Threads | 400 | 400.0 |
+| MVC Virtual Threads | 400 | 400.0 |
+| WebFlux | 400 | 400.0 |
+
+## io-bound
+
+| Model | Max sustainable (offered rps) | ok_rps at that step |
+|:--|--:|--:|
+| MVC Platform Threads | 150 | 150.0 |
+| MVC Virtual Threads | 600 | 600.0 |
+| MVC Virtual Threads + Bulkhead | 150 | 150.0 |
+| WebFlux | 600 | 600.0 |
+
+## streaming-sse
+
+| Model | Max sustainable (offered rps) | ok_rps at that step |
+|:--|--:|--:|
+| MVC Platform Threads | 10 | 10.0 |
+| MVC Virtual Threads | 80 | 80.0 |
+| WebFlux | 80 | 80.0 |
+
+Morning summary: D:\Proyectos\Cncf\2026-11-22-slides\results\overnight-20261124-221920.md
+**********************
+Windows PowerShell transcript end
+End time: 20261124221926
+**********************

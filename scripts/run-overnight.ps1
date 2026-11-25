@@ -24,7 +24,8 @@ param(
     [Parameter()]
     [string]$Baseline = "results/runs/20261124-090229",
 
-    # Image tag measured by the baseline. Empty = git_sha of the ROOT of the chain.
+    # Optional image TAG. Empty (default) = deploy the exact images (@sha256 digests)
+    # recorded in the ROOT run set of the baseline chain - always the measured ones.
     [Parameter()]
     [string]$Tag = "",
 
@@ -63,18 +64,19 @@ function Get-Manifest([string]$runDir) {
     return $null
 }
 
-function Get-RootTag([string]$runDir) {
-    # Follow baseline_dir up to the root run set: its git_sha is the image tag.
+function Get-RootRunSet([string]$runDir) {
+    # Follow baseline_dir up to the root run set: it holds the measured image digests.
     $seen = @{}
-    $m = Get-Manifest $runDir
+    $dir = $runDir
+    $m = Get-Manifest $dir
     while ($m -and $m.baseline_dir -and -not $seen.ContainsKey($m.baseline_dir)) {
         $seen[$m.baseline_dir] = $true
         $next = Get-Manifest $m.baseline_dir
         if (-not $next) { break }
+        $dir = $m.baseline_dir
         $m = $next
     }
-    if ($m) { return $m.git_sha }
-    return $null
+    return $dir
 }
 
 function Get-Plan([string]$base) {
@@ -97,11 +99,11 @@ Add-Type -Namespace Bench -Name Power -MemberDefinition '[DllImport("kernel32.dl
 # 0. Plan only (no cluster, no transcript)
 # ==============================================================================
 if (-not (Test-Path (Join-Path $Baseline "manifest.json"))) { throw "Baseline run set not found: $Baseline" }
-if (-not $Tag) { $Tag = Get-RootTag $Baseline }
-if (-not $Tag) { throw "Cannot determine the image tag. Pass -Tag <git-sha>." }
+$RootRunSet = Get-RootRunSet $Baseline
+$ImagesLabel = if ($Tag) { ":$Tag" } else { "digests of $RootRunSet" }
 
 if ($PlanOnly) {
-    Step "Plan against $Baseline (images :$Tag)"
+    Step "Plan against $Baseline (images: $ImagesLabel)"
     $plan = Get-Plan $Baseline
     Write-Host "Nothing was executed." -ForegroundColor Yellow
     exit 0
@@ -126,7 +128,7 @@ try {
     }
     $ctx = ((& kubectl config current-context 2>$null) | Out-String).Trim()
     if (-not $ctx) { throw "No kubectl context. Run: gcloud container clusters get-credentials <cluster> --region $Region --project $ProjectId" }
-    Write-Host "kubectl context: $ctx   images: :$Tag   baseline: $Baseline"
+    Write-Host "kubectl context: $ctx   images: $ImagesLabel   baseline: $Baseline"
     & kubectl get nodes -L bench-role,node.kubernetes.io/instance-type
     if ($LASTEXITCODE -ne 0) { throw "Cannot reach the cluster (expired credentials?)." }
     if ((git status --porcelain | Out-String).Trim()) {
@@ -134,8 +136,12 @@ try {
     }
 
     if (-not $SkipDeploy) {
-        Step "Deploying k8s/gcp manifests with the baseline images (:$Tag)"
-        & "$ScriptDir\deploy-gke.ps1" -ProjectId $ProjectId -Region $Region -Tag $Tag
+        Step "Deploying k8s/gcp manifests with the baseline images ($ImagesLabel)"
+        if ($Tag) {
+            & "$ScriptDir\deploy-gke.ps1" -ProjectId $ProjectId -Region $Region -Tag $Tag
+        } else {
+            & "$ScriptDir\deploy-gke.ps1" -ProjectId $ProjectId -Region $Region -ImagesFromRunSet $RootRunSet
+        }
         if (-not $?) { throw "deploy-gke.ps1 failed." }
     }
 
@@ -210,7 +216,7 @@ if ($current -ne $Baseline -and (Test-Path (Join-Path $current "manifest.json"))
 $lines = @(
     "# Overnight benchmark - $Stamp", "",
     "- **Status: $finalStatus**",
-    "- Started from baseline: ``$Baseline``  (images ``:$Tag``)",
+    "- Started from baseline: ``$Baseline``  (images: $ImagesLabel)",
     "- Final run set: ``$current``",
     "- Total time: $($clock.Elapsed.ToString('hh\:mm\:ss'))",
     "- Full report (merged chain): ``$finalReport``  - charts in the same folder under ``charts/``",

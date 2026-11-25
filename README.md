@@ -123,8 +123,9 @@ Cada fase usa la anterior como base, y el informe fusiona toda la cadena (`A <- 
 Paso a paso:
 
 ```powershell
-# 1. Desplegar las MISMAS imágenes que midió la ejecución base (solo cambian los manifiestos):
-.\scripts\deploy-gke.ps1 -ProjectId <id> -Tag ce2a108
+# 1. Desplegar las MISMAS imágenes que midió la ejecución base, por digest @sha256
+#    (las etiquetas git pueden no existir en el registro; los digests son inmutables):
+.\scripts\deploy-gke.ps1 -ProjectId <id> -ImagesFromRunSet results/runs/20261124-090229
 # 2. Ver qué se ejecutaría y por qué (no toca el clúster):
 .\scripts\run-incluster-benchmarks.ps1 -Baseline results/runs/20261124-090229 -DryRun
 # 3. Ejecutar solo lo que falta. El informe final fusiona ambas ejecuciones:

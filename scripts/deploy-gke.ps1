@@ -25,6 +25,11 @@ param(
     [Parameter()]
     [string]$Tag = "",
 
+    # Deploy the EXACT images (by @sha256 digest) recorded in a run set's manifest.json.
+    # Preferred for incremental runs: tags can be missing/moved, digests cannot.
+    [Parameter()]
+    [string]$ImagesFromRunSet = "",
+
     [switch]$Delete
 )
 
@@ -43,17 +48,36 @@ if ($Delete) {
 $RegistryUrl = "${Region}-docker.pkg.dev/${ProjectId}/${Repo}"
 if (-not $Tag) { $Tag = ((& git rev-parse --short HEAD) | Out-String).Trim() }
 
-# Refuse to deploy images that were never pushed (otherwise pods sit in ImagePullBackOff).
 $Targets = if ($Profile -eq "all") { @("mvc-platform", "mvc-virtual", "webflux") } else { @($Profile) }
+
+# Image reference per target: registry/benchmark-<t>:<tag>, or the exact
+# registry/benchmark-<t>@sha256:... recorded by a previous run set.
+$ImageRefs = @{}
+if ($ImagesFromRunSet) {
+    $mf = Join-Path $ImagesFromRunSet "manifest.json"
+    if (-not (Test-Path $mf)) { throw "Run set manifest not found: $mf" }
+    $recorded = (Get-Content $mf -Raw | ConvertFrom-Json).images
+    foreach ($t in $Targets) {
+        $ref = $recorded.$t
+        if (-not $ref -or $ref -notmatch '@sha256:[0-9a-f]{64}$') {
+            throw "manifest.json of $ImagesFromRunSet has no digest for '$t' (got '$ref')."
+        }
+        $ImageRefs[$t] = $ref
+    }
+} else {
+    foreach ($t in $Targets) { $ImageRefs[$t] = "${RegistryUrl}/benchmark-${t}:${Tag}" }
+}
+
+# Refuse to deploy images that are not in the registry (otherwise pods sit in ImagePullBackOff).
 foreach ($t in $Targets) {
     $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     try {
-        $digest = ((& gcloud artifacts docker images describe "${RegistryUrl}/benchmark-${t}:${Tag}" --format='value(image_summary.digest)' 2>$null) | Out-String).Trim()
+        $digest = ((& gcloud artifacts docker images describe $ImageRefs[$t] --format='value(image_summary.digest)' 2>$null) | Out-String).Trim()
     } finally { $ErrorActionPreference = $prev }
     if (-not $digest) {
-        throw "Image benchmark-${t}:${Tag} not found in $RegistryUrl. Run .\scripts\push-images-gke.ps1 first."
+        throw "Image $($ImageRefs[$t]) not found. Run .\scripts\push-images-gke.ps1 first (or check the tag: gcloud artifacts docker images list $RegistryUrl --include-tags)."
     }
-    Write-Host "Image OK: benchmark-${t}:${Tag} ($digest)" -ForegroundColor Green
+    Write-Host "Image OK: $($ImageRefs[$t]) ($digest)" -ForegroundColor Green
 }
 
 # 0. Node isolation: one node for the System Under Test, the rest for infra
@@ -93,8 +117,8 @@ foreach ($t in $Targets) {
     Write-Host ""
     Write-Host "Deploying app-$t to GKE with image from Artifact Registry (k8s/gcp)..." -ForegroundColor Green
     $yamlContent = Get-Content "k8s/gcp/app-${t}.yaml" -Raw
-    # Immutable tag (git SHA) -> the image that ran is traceable to a commit.
-    $remoteImage = "${RegistryUrl}/benchmark-${t}:${Tag}"
+    # Immutable tag (git SHA) or digest -> the image that ran is traceable.
+    $remoteImage = $ImageRefs[$t]
     $replacedYaml = $yamlContent -replace "image: benchmark-${t}:latest", "image: ${remoteImage}"
 
     $replacedYaml | kubectl apply -f -
