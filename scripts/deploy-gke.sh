@@ -25,6 +25,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 # Immutable image tag pushed by push-images-gke.sh (defaults to git short SHA).
+# For an incremental run (BASELINE=...) use the BASELINE tag (e.g. TAG=ce2a108) so
+# the exact same images are measured: only K8s manifests changed, not the code.
 TAG="${TAG:-$(git rev-parse --short HEAD)}"
 
 REGISTRY_URL="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}"
@@ -54,6 +56,10 @@ kubectl apply -f k8s/gcp/03-monitoring.yaml
 echo "Waiting for PostgreSQL & WireMock rollout in GKE..."
 kubectl rollout status deployment/postgres -n benchmark --timeout=120s
 kubectl rollout status deployment/wiremock -n benchmark --timeout=120s
+# Prometheus reads prometheus.yml (ConfigMap subPath) only at start-up: restart it
+# so scrape-target changes (e.g. management port 8090) take effect.
+kubectl rollout restart deployment/prometheus -n benchmark >/dev/null
+kubectl rollout status deployment/prometheus -n benchmark --timeout=120s
 
 # 2. Deploy target applications with remote image registry prefix
 if [[ "$PROFILE" == "all" ]]; then

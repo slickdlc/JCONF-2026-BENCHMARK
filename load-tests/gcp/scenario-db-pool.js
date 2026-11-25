@@ -10,10 +10,10 @@
 // ==============================================================================
 import http from 'k6/http';
 import { check } from 'k6';
-import { buildSteppedOptions, writeSummary } from './lib.js';
+import { buildSteppedOptions, stepsFor, writeSummary } from './lib.js';
 
 export const options = buildSteppedOptions({
-  steps: [100, 200, 300, 400, 500, 600, 800],
+  steps: stepsFor('db-pool'),
   stepDuration: '45s',
   warmupRate: 50,
   warmupDuration: '30s',

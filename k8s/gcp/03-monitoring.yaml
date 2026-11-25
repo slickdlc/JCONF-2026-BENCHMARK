@@ -9,25 +9,27 @@ data:
       scrape_interval: 5s
       evaluation_interval: 5s
 
+    # Apps expose Actuator on the dedicated management port 8090 (see app-*.yaml):
+    # scrapes no longer fail when the main server is saturated.
     scrape_configs:
       - job_name: 'mvc-platform'
         metrics_path: '/actuator/prometheus'
         static_configs:
-          - targets: ['app-mvc-platform:8081']
+          - targets: ['app-mvc-platform:8090']
             labels:
               variant: 'mvc-platform'
 
       - job_name: 'mvc-virtual'
         metrics_path: '/actuator/prometheus'
         static_configs:
-          - targets: ['app-mvc-virtual:8082']
+          - targets: ['app-mvc-virtual:8090']
             labels:
               variant: 'mvc-virtual'
 
       - job_name: 'webflux'
         metrics_path: '/actuator/prometheus'
         static_configs:
-          - targets: ['app-webflux:8083']
+          - targets: ['app-webflux:8090']
             labels:
               variant: 'webflux'
 ---

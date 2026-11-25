@@ -4,27 +4,29 @@
 // that /api/aggregate generates: 1/3 service-a (100 ms), 1/3 service-b (200 ms),
 // 1/3 service-c (300 ms).
 //
-// The I/O scenario at N rps sends 3N rps downstream. The top step here (1800)
-// covers the top I/O step (600). PASS criteria per step (see analyze_results.py):
-//   - error rate == 0
+// The I/O scenario at N rps sends 3N rps downstream. The runner passes
+// STEPS up to 3 x (highest io-bound step it is about to run). PASS criteria per
+// step (see analyze_results.py --validate-downstream):
+//   - error rate == 0, no dropped iterations
 //   - p99 <= nominal delay + 50 ms  (i.e. WireMock adds no queueing)
-// If a step FAILS, the I/O results above that load measure WireMock, not Spring.
+// The highest clean step (MAX_CLEAN_RATE) caps the io-bound steps: above it the
+// I/O results would measure WireMock, not Spring.
 // ==============================================================================
 import http from 'k6/http';
 import { check } from 'k6';
 import { Trend } from 'k6/metrics';
-import { buildSteppedOptions, writeSummary } from './lib.js';
+import { buildSteppedOptions, stepsFor, writeSummary } from './lib.js';
 
 // Overhead = observed latency - configured fixedDelay (should be ~0-10 ms).
 const overhead = new Trend('downstream_overhead_ms', true);
 
 export const options = buildSteppedOptions({
-  steps: [300, 600, 900, 1200, 1800],
+  steps: stepsFor('downstream-validation'),
   stepDuration: '30s',
   warmupRate: 150,
   warmupDuration: '15s',
   expectedLatencyS: 0.25,
-  maxVUsCap: 2000,
+  maxVUsCap: 3000,
   extraTrendMetrics: ['downstream_overhead_ms'],
 });
 

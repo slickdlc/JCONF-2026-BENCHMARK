@@ -30,7 +30,18 @@ spec:
           ports:
             - containerPort: 8083
               name: http
+            - containerPort: 8090
+              name: management
           env:
+            # Actuator on a SEPARATE port (own server): probes and Prometheus scrapes
+            # never compete with benchmark traffic. Liveness/readiness groups do NOT
+            # include the DB health check (it blocked on the saturated R2DBC pool for
+            # up to 5 s -> failed probes -> pod restarts in the middle of db-pool).
+            # Set via env so the already-pushed images are reused unchanged.
+            - name: MANAGEMENT_SERVER_PORT
+              value: "8090"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
             - name: DOWNSTREAM_URL
               value: "http://wiremock:8080"
             - name: SPRING_R2DBC_URL
@@ -49,8 +60,11 @@ spec:
               value: "200"
             - name: SSE_INTERVAL_MS
               value: "25"
+            # Little's law: open downstream connections ~= rps x 3 calls x 0.2 s avg.
+            # io-bound now goes up to 1500 rps (~900 connections): 1000 would become a
+            # WebFlux-only cap. Never reached in the 600 rps baseline (~360 connections).
             - name: DOWNSTREAM_MAX_CONNECTIONS
-              value: "1000"
+              value: "4000"
             # IDENTICAL JVM flags in the 3 variants.
             - name: JAVA_OPTS
               value: "-XX:+UseG1GC -Xms1g -Xmx1g -XX:ActiveProcessorCount=2 -XX:+PrintCommandLineFlags -Xlog:gc*:file=/tmp/gc.log:time,uptime:filecount=2,filesize=20m"
@@ -64,17 +78,20 @@ spec:
               memory: "2048Mi"
           readinessProbe:
             httpGet:
-              path: /actuator/health
-              port: 8083
+              path: /actuator/health/readiness
+              port: management
             initialDelaySeconds: 12
             periodSeconds: 2
+            timeoutSeconds: 2
             failureThreshold: 20
           livenessProbe:
             httpGet:
-              path: /actuator/health
-              port: 8083
+              path: /actuator/health/liveness
+              port: management
             initialDelaySeconds: 30
             periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
 ---
 apiVersion: v1
 kind: Service
@@ -88,6 +105,9 @@ spec:
     - port: 8083
       targetPort: 8083
       name: http
+    - port: 8090
+      targetPort: 8090
+      name: management
   selector:
     app: app-webflux
 

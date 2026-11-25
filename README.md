@@ -89,21 +89,58 @@ Los resultados v1 (`results/*.csv`, 22-nov) **no deben usarse para conclusiones*
 
 ---
 
-## 🧪 Metodología v2 (GKE)
+## 🧪 Metodología v3 (GKE)
 
 1. `.\scripts\push-images-gke.ps1 -ProjectId <id>` → imágenes etiquetadas con el **SHA de git**.
 2. `.\scripts\deploy-gke.ps1 -ProjectId <id> -Tag <sha>` → etiqueta nodos (`bench-role=sut|infra`) y despliega.
 3. `.\scripts\run-incluster-benchmarks.ps1 -Runs 3` → valida WireMock, ejecuta 4 perfiles × 4 escenarios × 3 repeticiones en orden aleatorio, reiniciando el pod antes de cada escenario.
 4. `python scripts/analyze_results.py results/runs/<RUNSET>` → `report.md`, `summary.csv`, `charts/*.png`.
 
-Cada escenario sube carga en **escalones de tasa fija** (modelo abierto) y reporta por escalón: `ok_rps`, p50/p95/p99 de respuestas OK, % errores, iteraciones descartadas, y el **máximo throughput sostenible** bajo un SLO. También se capturan CPU y *throttling* (cgroup) de la app, Postgres y WireMock, métricas Prometheus del servidor, digest de imagen y flags efectivos de la JVM.
+Cada escenario sube carga en **escalones de tasa fija** (modelo abierto) y reporta por escalón: `ok_rps`, p50/p95/p99 de respuestas OK, % errores, iteraciones descartadas, **CPU del SUT en ese escalón** y el **máximo throughput sostenible** (escalón más alto en el que la *mayoría* de las repeticiones cumple el SLO; se toleran ≤ 0,1 % de iteraciones descartadas). También se capturan métricas Prometheus del servidor, digest de imagen, flags efectivos de la JVM y **reinicios del pod con su instante**: los escalones que no terminaron antes del primer reinicio se **excluyen** del informe (los anteriores siguen siendo válidos).
+
+Los escalones están en un único sitio, [`load-tests/gcp/steps.json`](load-tests/gcp/steps.json):
 
 | Escenario | Escalones (req/s ofrecidos) | Capacidad teórica esperada |
 |:--|:--|:--|
-| io-bound | 50 → 600 | Platform ≈ 166 rps (50 hilos / 0,3 s); VT/WebFlux limitados por CPU |
-| cpu-bound | 100 → 600 | Igual para todos (2 vCPU) |
+| io-bound | 50 → 1.200 (Platform y bulkhead hasta 600) | Platform ≈ 166 rps (50 hilos / 0,3 s); VT/WebFlux limitados por CPU. WireMock se valida hasta 3× el escalón más alto |
+| cpu-bound | 100 → 3.000 | Igual para todos (2 vCPU). En C4 cada petición cuesta ≈ 0,8 ms de CPU → saturación ≈ 2.500 rps |
 | db-pool | 100 → 800 | ≈ 500 rps para todos (10 conexiones / 20 ms) |
-| streaming-sse | 5 → 80 streams nuevos/s | Platform ≈ 10/s (50 hilos productores × 5 s); VT/WebFlux mayor |
+| streaming-sse | 5 → 200 streams nuevos/s (Platform hasta 80) | Platform ≈ 10/s (50 hilos productores × 5 s); VT/WebFlux mayor |
+
+**Probes y Actuator:** Actuator escucha en un puerto propio (`8090`, `MANAGEMENT_SERVER_PORT`), y las probes usan `/actuator/health/liveness` y `/readiness`, que **no** incluyen el health check de la BD. Con la configuración v2 (`/actuator/health` en el puerto de la app), la *liveness* esperaba una conexión del pool saturado (db-pool) o un hilo libre de Tomcat (io-bound con hilos de plataforma) y Kubernetes **reiniciaba el pod en mitad del escenario**.
+
+### Ejecución incremental (reutilizar una ejecución anterior)
+
+Atajo en un solo comando (comprueba el contexto, despliega con las imágenes de la base, muestra el plan, pide confirmación, ejecuta y verifica):
+
+```powershell
+.\run-gaps.ps1 -ProjectId <id>                                                  # fase 1: solo huecos
+.\run-gaps.ps1 -ProjectId <id> -Phase extend -Baseline results/runs/<RUNSET_FASE_1> -SkipDeploy   # fase 2
+```
+
+Cada fase usa la anterior como base, y el informe fusiona toda la cadena (`A <- B <- C`).
+
+Paso a paso:
+
+```powershell
+# 1. Desplegar las MISMAS imágenes que midió la ejecución base (solo cambian los manifiestos):
+.\scripts\deploy-gke.ps1 -ProjectId <id> -Tag ce2a108
+# 2. Ver qué se ejecutaría y por qué (no toca el clúster):
+.\scripts\run-incluster-benchmarks.ps1 -Baseline results/runs/20261124-090229 -DryRun
+# 3. Ejecutar solo lo que falta. El informe final fusiona ambas ejecuciones:
+.\scripts\run-incluster-benchmarks.ps1 -Baseline results/runs/20261124-090229
+```
+```bash
+TAG=ce2a108 ./scripts/deploy-gke.sh <id>
+BASELINE=results/runs/20261124-090229 DRY_RUN=1 ./scripts/run-incluster-benchmarks.sh
+BASELINE=results/runs/20261124-090229 ./scripts/run-incluster-benchmarks.sh
+```
+
+El planificador (`analyze_results.py --make-plan`) compara `steps.json` con los escalones **válidos** de la ejecución base y programa, por escenario, perfil y repetición, solo lo que falta:
+- escalones invalidados por un reinicio del pod o por una ejecución fallida;
+- escalones nuevos por encima del máximo medido, **solo** para perfiles sin punto de saturación (por ejemplo, Platform en io-bound no se vuelve a llevar a 1.200 rps porque ya se saturó en 200).
+
+Cada ejecución nueva arranca un JVM limpio y lo calienta 45 s a la carga sostenible más alta de la base por debajo del primer escalón a medir. Si la imagen desplegada no coincide con la de la base, el runner se detiene (`-AllowImageChange` lo permite). En el informe, la columna `src` indica de qué ejecución sale cada escalón; si un mismo escalón y repetición existen en ambas, gana el resultado nuevo válido.
 
 > Limitación conocida: k6 lee el stream SSE tan rápido como puede, así que el escenario mide **capacidad de streams concurrentes**, no *backpressure* con clientes lentos. Para eso hace falta un cliente que lea despacio.
 
@@ -117,10 +154,10 @@ La suite cuenta con dos niveles de intensidad según el objetivo:
 
 | Escenario | Endpoint | Local (Duración / VUs) | GCP Cloud (Duración / VUs) | Qué se Evalúa |
 |:---|:---|:---:|:---:|:---|
-| **1. I/O-Bound** | `/api/aggregate` | 50s / 80 VUs | **Escalones 50→600 req/s (modelo abierto)** | 3 llamadas downstream concurrentes (hasta 1.800 req/s hacia WireMock, validado antes). Mide en qué carga Platform Threads se satura (≈166 rps teóricos) frente a Loom y WebFlux, y el efecto del bulkhead en VT. |
-| **2. CPU-Bound** | `/api/compute` | 45s / 30 VUs | **Escalones 100→600 req/s** | 10.000 iteraciones SHA-256 por petición. Con 2 vCPU todos los modelos deben estancarse en el mismo techo; las diferencias reflejan el coste por petición de cada stack. |
+| **1. I/O-Bound** | `/api/aggregate` | 50s / 80 VUs | **Escalones 50→1.200 req/s (modelo abierto)** | 3 llamadas downstream concurrentes (hasta 3.600 req/s hacia WireMock, validado antes). Mide en qué carga Platform Threads se satura (≈166 rps teóricos) frente a Loom y WebFlux, y el efecto del bulkhead en VT. |
+| **2. CPU-Bound** | `/api/compute` | 45s / 30 VUs | **Escalones 100→3.000 req/s** | 10.000 iteraciones SHA-256 por petición. Con 2 vCPU todos los modelos deben estancarse en el mismo techo; las diferencias reflejan el coste por petición de cada stack. |
 | **3. DB Connection Pool** | `/api/db-read` | 45s / 40 VUs | **Escalones 100→800 req/s** | Lectura indexada + `pg_sleep(20 ms)` con pool = 10 (HikariCP / R2DBC): capacidad teórica ≈ 500 rps en los tres modelos. Por encima, las peticiones se encolan en el pool (efecto embudo). |
-| **4. Streaming & SSE** | `/api/stream` | 45s / 40 VUs | **Escalones 5→80 streams nuevos/s** | Streams de 5 s (200 eventos × 25 ms): mide la **capacidad de streams concurrentes** (Platform limitado a 50 productores). No mide *backpressure* con clientes lentos (k6 lee rápido). |
+| **4. Streaming & SSE** | `/api/stream` | 45s / 40 VUs | **Escalones 5→200 streams nuevos/s** | Streams de 5 s (200 eventos × 25 ms): mide la **capacidad de streams concurrentes** (Platform limitado a 50 productores). No mide *backpressure* con clientes lentos (k6 lee rápido). |
 
 ---
 

@@ -20,6 +20,8 @@ param(
     [string]$Profile = "all",
 
     # Image tag pushed by push-images-gke.ps1 (defaults to current git short SHA).
+    # For an incremental run (-Baseline) pass the BASELINE tag (e.g. ce2a108) so the
+    # exact same images are measured: only K8s manifests changed, not the code.
     [Parameter()]
     [string]$Tag = "",
 
@@ -80,6 +82,10 @@ kubectl apply -f k8s/gcp/03-monitoring.yaml
 Write-Host "Waiting for PostgreSQL & WireMock rollout in GKE..." -ForegroundColor Yellow
 kubectl rollout status deployment/postgres -n benchmark --timeout=120s
 kubectl rollout status deployment/wiremock -n benchmark --timeout=120s
+# Prometheus reads prometheus.yml (ConfigMap subPath) only at start-up: restart it
+# so scrape-target changes (e.g. management port 8090) take effect.
+kubectl rollout restart deployment/prometheus -n benchmark | Out-Null
+kubectl rollout status deployment/prometheus -n benchmark --timeout=120s
 
 # 2. Deploy target applications with remote image registry prefix
 

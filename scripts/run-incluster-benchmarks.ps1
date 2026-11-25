@@ -1,21 +1,30 @@
 # ==============================================================================
-# In-Cluster Automated Benchmark Runner (GKE Standard) â€” v2 methodology
+# In-Cluster Automated Benchmark Runner (GKE Standard) - v3 methodology
 #
 #  * k6 runs INSIDE the cluster, on the infra node (bench-role=infra).
 #  * The SUT runs ALONE on the sut node (bench-role=sut), Guaranteed QoS.
-#  * Step 0: validates that WireMock is NOT the bottleneck (aborts otherwise).
+#  * Step 0: validates WireMock up to 3x the highest io-bound step about to run;
+#    io-bound steps above the highest clean WireMock rate are dropped.
 #  * N repetitions (-Runs); profile AND scenario order randomised per run.
 #  * The SUT pod is restarted before EVERY scenario (no order/JIT carry-over);
 #    each k6 scenario has its own warm-up stage, excluded from analysis.
-#  * Per scenario it records: k6 summary (per step), raw samples (csv.gz),
-#    effective JVM flags, image digest, cgroup cpu.stat (CPU + throttling) of
-#    SUT/Postgres/WireMock, and a Prometheus export of server-side metrics.
+#  * Per scenario it records: k6 summary (per step + schedule), raw samples
+#    (csv.gz), effective JVM flags, image digest, cgroup cpu.stat, restart
+#    count AND restart timestamps, and a Prometheus export of server metrics.
+#  * INCREMENTAL MODE (-Baseline): reuses every VALID step of a previous run set
+#    and executes ONLY what is missing (steps invalidated by pod restarts, failed
+#    executions, and new higher steps for profiles that showed no knee).
+#    The plan comes from `analyze_results.py --make-plan`; the final report merges
+#    both run sets. Use -DryRun to print the plan without touching the cluster.
 #
 # Usage:
 #   .\scripts\run-incluster-benchmarks.ps1                       # full suite, 3 runs
+#   .\scripts\run-incluster-benchmarks.ps1 -Baseline results/runs/20261124-090229 -DryRun
+#   .\scripts\run-incluster-benchmarks.ps1 -Baseline results/runs/20261124-090229
 #   .\scripts\run-incluster-benchmarks.ps1 -Runs 1 -SelectedScenarios io-bound
 #   .\scripts\run-incluster-benchmarks.ps1 -SelectedProfiles mvc-virtual,mvc-virtual-bulkhead
 # Then:  python scripts/analyze_results.py results/runs/<RUNSET>
+#        (the baseline is merged automatically: it is recorded in manifest.json)
 # ==============================================================================
 
 param(
@@ -42,7 +51,22 @@ param(
 
     # Random seed for run ordering (logged in the manifest for reproducibility).
     [Parameter()]
-    [int]$Seed = (Get-Random -Maximum 1000000)
+    [int]$Seed = (Get-Random -Maximum 1000000),
+
+    # Incremental mode: previous run set whose VALID steps are reused.
+    [Parameter()]
+    [string]$Baseline = "",
+
+    # With -Baseline: print the plan (what would run and why) and exit.
+    [switch]$DryRun,
+
+    # With -Baseline: only fill the GAPS of the baseline (steps invalidated by pod
+    # restarts / missing executions). No new higher steps.
+    [switch]$GapsOnly,
+
+    # With -Baseline: allow images that differ from the baseline ones (results of
+    # different builds would be merged into one report - normally a mistake).
+    [switch]$AllowImageChange
 )
 
 $ErrorActionPreference = "Stop"
@@ -92,6 +116,28 @@ function Get-CpuStat([string]$pod) {
         elseif ($parts.Count -eq 1 -and $parts[0] -match '^\d+$') { $stat["usage_usec"] = [double]$parts[0] / 1000 }
     }
     return $stat
+}
+
+function Get-RestartInfo([string]$pod, [int64]$sinceEpoch) {
+    # restartCount + epochs at which the container was killed/terminated during the
+    # execution. Sources: K8s events (Killing / Unhealthy liveness) and
+    # lastState.terminated.finishedAt. The analyzer drops every step that had not
+    # finished before the FIRST of them (earlier steps stay valid).
+    $count = ((& kubectl get pod $pod -n $Namespace -o jsonpath='{.status.containerStatuses[0].restartCount}' 2>$null) | Out-String).Trim()
+    $epochs = @()
+    if ($count -and $count -ne "0") {
+        $finished = ((& kubectl get pod $pod -n $Namespace -o jsonpath='{.status.containerStatuses[0].lastState.terminated.finishedAt}' 2>$null) | Out-String).Trim()
+        if ($finished) { $epochs += [DateTimeOffset]::Parse($finished).ToUnixTimeSeconds() }
+        $evJson = (& kubectl get events -n $Namespace --field-selector "involvedObject.name=$pod,reason=Killing" -o json 2>$null) | Out-String
+        try {
+            foreach ($ev in ($evJson | ConvertFrom-Json).items) {
+                $ts = if ($ev.eventTime) { $ev.eventTime } elseif ($ev.firstTimestamp) { $ev.firstTimestamp } else { $null }
+                if ($ts) { $epochs += [DateTimeOffset]::Parse($ts).ToUnixTimeSeconds() }
+            }
+        } catch { }
+    }
+    $epochs = @($epochs | Where-Object { $_ -ge $sinceEpoch } | Sort-Object -Unique)
+    return @{ count = $(if ($count) { $count } else { "0" }); epochs = $epochs }
 }
 
 function Get-CpuDelta($before, $after, [double]$seconds) {
@@ -187,29 +233,78 @@ function Invoke-K6([string]$k6Pod, [string]$script, [string]$remoteBase, [hashta
     foreach ($k in $envVars.Keys) { $k6Args += @("--env", "$k=$($envVars[$k])") }
     if (-not $NoRawCsv) { $k6Args += @("--out", "csv=$remoteBase.csv.gz") }
     $k6Args += "/load-tests/$script"
-    & kubectl @k6Args
+    # Out-Host: the k6 per-step table goes to the console, NOT into the function's
+    # return value (v2 stored the whole stdout as "k6_exit" in the manifest).
+    & kubectl @k6Args | Out-Host
     # k6 exit code 99 = thresholds crossed; our thresholds are dummies, so only real errors matter.
-    return $LASTEXITCODE
+    return [int]$LASTEXITCODE
 }
 
 
 # ==============================================================================
-# 0. Pre-flight
+# 0a. Work list: full suite, or the incremental plan against a baseline
+# ==============================================================================
+# Each item = one execution (fresh pod): scenario, profile, run, steps ("" = the
+# script defaults from load-tests/gcp/steps.json) and warm-up rate ("" = default).
+$WorkItems = @()
+$StepConfig = Get-Content "load-tests/gcp/steps.json" -Raw | ConvertFrom-Json
+$PlanFile = $null
+$BaselinePlan = $null
+if ($Baseline) {
+    if (-not (Test-Path (Join-Path $Baseline "manifest.json"))) { throw "Baseline run set not found: $Baseline" }
+    $PlanFile = Join-Path ([System.IO.Path]::GetTempPath()) "bench-plan-$PID.json"
+    $planArgs = @("scripts/analyze_results.py", "--make-plan", $Baseline, "--runs", "$Runs",
+                  "--scenarios", ($SelectedScenarios -join ","), "--profiles", ($SelectedProfiles -join ","),
+                  "--plan-out", $PlanFile)
+    if ($GapsOnly) { $planArgs += "--gaps-only" }
+    & python @planArgs
+    if ($LASTEXITCODE -ne 0) { throw "analyze_results.py --make-plan failed." }
+    $BaselinePlan = Get-Content $PlanFile -Raw | ConvertFrom-Json
+    foreach ($it in $BaselinePlan.items) {
+        $WorkItems += [pscustomobject]@{
+            run = [int]$it.run; profile = $it.profile; scenario = $it.scenario
+            steps = (@($it.steps) -join ","); warmup = $(if ($it.warmup_rate) { "$($it.warmup_rate)" } else { "" })
+        }
+    }
+} else {
+    for ($r = 1; $r -le $Runs; $r++) {
+        foreach ($p in $SelectedProfiles) {
+            foreach ($s in $SelectedScenarios) {
+                if ($p -eq "mvc-virtual-bulkhead" -and $BulkheadScenarios -notcontains $s) { continue }
+                $WorkItems += [pscustomobject]@{ run = $r; profile = $p; scenario = $s; steps = ""; warmup = "" }
+            }
+        }
+    }
+}
+if ($DryRun) {
+    if (-not $Baseline) { $WorkItems | Format-Table run, profile, scenario -AutoSize | Out-Host }
+    Write-Host "Dry run: $($WorkItems.Count) executions planned. Nothing was executed." -ForegroundColor Yellow
+    exit 0
+}
+if ($WorkItems.Count -eq 0) {
+    Write-Host "Nothing to run: the baseline already covers every planned step." -ForegroundColor Green
+    exit 0
+}
+
+# ==============================================================================
+# 0b. Pre-flight
 # ==============================================================================
 $RunSet = Get-Date -Format "yyyyMMdd-HHmmss"
 $LocalRunDir = Join-Path "results/runs" $RunSet
 New-Item -ItemType Directory -Path $LocalRunDir -Force | Out-Null
 $RemoteDir = "/results/$RunSet"
+if ($PlanFile) { Copy-Item $PlanFile (Join-Path $LocalRunDir "plan.json") }
 
 $gitSha = ((& git rev-parse --short HEAD 2>$null) | Out-String).Trim()
 $gitDirty = [bool]((& git status --porcelain 2>$null) | Out-String).Trim()
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host " In-Cluster GKE Benchmark Runner v2" -ForegroundColor Cyan
+Write-Host " In-Cluster GKE Benchmark Runner v3" -ForegroundColor Cyan
 Write-Host " RunSet:    $RunSet   (git $gitSha$(if ($gitDirty) { ' DIRTY' }))" -ForegroundColor Cyan
 Write-Host " Profiles:  $($SelectedProfiles -join ', ')" -ForegroundColor Cyan
 Write-Host " Scenarios: $($SelectedScenarios -join ', ')" -ForegroundColor Cyan
-Write-Host " Runs:      $Runs   Seed: $Seed" -ForegroundColor Cyan
+Write-Host " Runs:      $Runs   Seed: $Seed   Executions: $($WorkItems.Count)" -ForegroundColor Cyan
+if ($Baseline) { Write-Host " Baseline:  $Baseline (valid steps reused)" -ForegroundColor Cyan }
 Write-Host "==========================================================" -ForegroundColor Cyan
 if ($gitDirty) {
     Write-Host "WARNING: working tree has uncommitted changes. Results will not map to a commit." -ForegroundColor Yellow
@@ -251,28 +346,58 @@ $manifest = [ordered]@{
     images = [ordered]@{}
     executions = @()
 }
+if ($Baseline) {
+    # analyze_results.py reads these and merges the baseline into the report.
+    $manifest.baseline = $BaselinePlan.baseline
+    $manifest.baseline_dir = $BaselinePlan.baseline_dir
+    $manifest.baseline_git_sha = $BaselinePlan.baseline_git_sha
+}
 
 # ==============================================================================
 # 1. Downstream validation (WireMock must NOT be the bottleneck)
 # ==============================================================================
-if (-not $SkipDownstreamValidation -and ($SelectedScenarios -contains "io-bound")) {
-    Write-Host "`n[0] Validating downstream capacity (WireMock) ..." -ForegroundColor Cyan
+# Validate up to 3x the highest io-bound step that will actually run, then drop
+# io-bound steps above the highest rate WireMock served cleanly.
+function Get-ItemSteps($item) {
+    if ($item.steps) { return @($item.steps -split "," | ForEach-Object { [int]$_ }) }
+    return @($StepConfig.($item.scenario).steps | ForEach-Object { [int]$_ })
+}
+$ioItems = @($WorkItems | Where-Object { $_.scenario -eq "io-bound" })
+if ($ioItems.Count -gt 0 -and -not $SkipDownstreamValidation) {
+    $maxIo = ($ioItems | ForEach-Object { Get-ItemSteps $_ } | Measure-Object -Maximum).Maximum
+    $dsSteps = @($StepConfig.'downstream-validation'.steps | ForEach-Object { [int]$_ } | Where-Object { $_ -le 3 * $maxIo })
+    if (($dsSteps | Measure-Object -Maximum).Maximum -lt 3 * $maxIo) { $dsSteps += 3 * $maxIo }
+    Write-Host "`n[0] Validating downstream capacity (WireMock) up to $(3 * $maxIo) rps ..." -ForegroundColor Cyan
     foreach ($d in $AllDeployments) { Invoke-Kubectl scale deployment $d --replicas=0 -n $Namespace | Out-Null }
     $base = "$RemoteDir/downstream-validation"
     $rc = Invoke-K6 $k6Pod "scenario-downstream-validation.js" $base @{
         TARGET_URL = "http://wiremock:8080"; PROFILE = "wiremock"; RUN_ID = "0"
-        SUMMARY_PATH = "$base-summary.json"; STEP_DURATION = "30s"
+        SUMMARY_PATH = "$base-summary.json"; STEP_DURATION = "30s"; STEPS = ($dsSteps -join ",")
     }
-    & kubectl cp "${Namespace}/${k6Pod}:$base-summary.json" (Join-Path $LocalRunDir "downstream-validation-summary.json") | Out-Null
-    & python scripts/analyze_results.py --validate-downstream (Join-Path $LocalRunDir "downstream-validation-summary.json")
-    if ($LASTEXITCODE -ne 0) {
-        throw "Downstream validation FAILED: WireMock adds queueing at the required load. Fix 02-wiremock.yaml (CPU/threads) before benchmarking. Use -SkipDownstreamValidation only for debugging."
+    $dsLocal = Join-Path $LocalRunDir "downstream-validation-summary.json"
+    $maxCleanFile = Join-Path $LocalRunDir "downstream-max-clean.txt"
+    & kubectl cp "${Namespace}/${k6Pod}:$base-summary.json" $dsLocal | Out-Null
+    & python scripts/analyze_results.py --validate-downstream $dsLocal --max-clean-out $maxCleanFile
+    $maxCleanTxt = (Get-Content $maxCleanFile -ErrorAction SilentlyContinue | Out-String).Trim()
+    $maxClean = if ($maxCleanTxt -match '^\d+$') { [int]$maxCleanTxt } else { 0 }
+    $manifest.downstream_max_clean_rps = $maxClean
+    $ioLimit = [math]::Floor($maxClean / 3)
+    if ($ioLimit -lt 150) {
+        throw "Downstream validation FAILED: WireMock is clean only up to $maxClean rps. Fix 02-wiremock.yaml (CPU/threads). Use -SkipDownstreamValidation only for debugging."
+    }
+    if ($ioLimit -lt $maxIo) {
+        Write-Host "WireMock is clean up to $maxClean rps -> io-bound steps above $ioLimit rps are dropped." -ForegroundColor Yellow
+        foreach ($it in $ioItems) {
+            $it.steps = ((Get-ItemSteps $it | Where-Object { $_ -le $ioLimit }) -join ",")
+        }
+        $WorkItems = @($WorkItems | Where-Object { $_.scenario -ne "io-bound" -or $_.steps })
     }
 }
 
 
 # ==============================================================================
 # 2. Benchmark loop: runs x (randomised profiles) x (randomised scenarios)
+#    (incremental mode: only the planned executions, same randomised order)
 # ==============================================================================
 $rng = New-Object System.Random($Seed)
 function Shuffle([object[]]$items) { return $items | Sort-Object { $rng.Next() } }
@@ -280,15 +405,20 @@ function Shuffle([object[]]$items) { return $items | Sort-Object { $rng.Next() }
 $pgPod = Get-PodName "app=postgres"
 $wmPod = Get-PodName "app=wiremock"
 
+# Baseline mode: the new images must be the ones the baseline measured, otherwise
+# the merged report would mix two builds. Checked on the first pod of each profile.
+$BaselineImages = if ($BaselinePlan) { $BaselinePlan.baseline_images } else { $null }
+
+$done = 0
 for ($run = 1; $run -le $Runs; $run++) {
     foreach ($benchProfile in (Shuffle $SelectedProfiles)) {
         $def = $ProfileDefs[$benchProfile]
-        $scenarios = $SelectedScenarios
-        if ($benchProfile -eq "mvc-virtual-bulkhead") {
-            $scenarios = $SelectedScenarios | Where-Object { $BulkheadScenarios -contains $_ }
-        }
-        foreach ($scenario in (Shuffle $scenarios)) {
-            Write-Host "`n=== run $run/$Runs | $benchProfile | $scenario ===" -ForegroundColor Green
+        $items = @($WorkItems | Where-Object { $_.run -eq $run -and $_.profile -eq $benchProfile })
+        foreach ($item in (Shuffle $items)) {
+            $scenario = $item.scenario
+            $done++
+            $stepsLabel = if ($item.steps) { "steps $($item.steps)" } else { "default steps" }
+            Write-Host "`n=== [$done/$($WorkItems.Count)] run $run/$Runs | $benchProfile | $scenario | $stepsLabel ===" -ForegroundColor Green
             Set-SutProfile $benchProfile
             $url = "http://$($def.Deployment):$($def.Port)"
             if (-not (Wait-Healthy $k6Pod $def.Deployment)) { throw "$benchProfile did not become healthy." }
@@ -301,6 +431,11 @@ for ($run = 1; $run -le $Runs; $run++) {
             # Provenance: exact image digest + effective JVM flags of THIS pod.
             $imageId = ((& kubectl get pod $sutPod -n $Namespace -o jsonpath='{.status.containerStatuses[0].imageID}') | Out-String).Trim()
             $manifest.images[$benchProfile] = $imageId
+            if ($BaselineImages -and $BaselineImages.$benchProfile -and $BaselineImages.$benchProfile -ne $imageId) {
+                $msg = "Image of $benchProfile differs from the baseline ($($BaselineImages.$benchProfile) vs $imageId)."
+                if (-not $AllowImageChange) { throw "$msg Merging results of different builds is invalid. Redeploy the baseline images or pass -AllowImageChange." }
+                Write-Host "WARNING: $msg" -ForegroundColor Yellow
+            }
             # -XX:+PrintCommandLineFlags (set in the manifests) prints the EFFECTIVE
             # ergonomic flags of the running JVM (GC, MaxHeapSize, ActiveProcessorCount).
             & kubectl logs $sutPod -n $Namespace 2>$null | Select-String -Pattern '^-XX:' |
@@ -309,10 +444,17 @@ for ($run = 1; $run -le $Runs; $run++) {
             $cpuBefore = @{ sut = Get-CpuStat $sutPod; postgres = Get-CpuStat $pgPod; wiremock = Get-CpuStat $wmPod }
             $t0 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
-            $rc = Invoke-K6 $k6Pod "scenario-$scenario.js" $base @{
+            $k6Env = @{
                 TARGET_URL = $url; PROFILE = $benchProfile; RUN_ID = "$run"
                 SUMMARY_PATH = "$base-summary.json"; GIT_SHA = $gitSha; IMAGE = $imageId
             }
+            if ($item.steps) { $k6Env.STEPS = $item.steps }
+            if ($item.warmup) {
+                # Fresh JVM, but the planned steps start high: warm up longer, at the
+                # highest load the baseline sustained below them (JIT + pools hot).
+                $k6Env.WARMUP_RATE = $item.warmup; $k6Env.WARMUP_DURATION = "45s"
+            }
+            $rc = Invoke-K6 $k6Pod "scenario-$scenario.js" $base $k6Env
 
             $t1 = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
             $cpuAfter = @{ sut = Get-CpuStat $sutPod; postgres = Get-CpuStat $pgPod; wiremock = Get-CpuStat $wmPod }
@@ -320,8 +462,10 @@ for ($run = 1; $run -le $Runs; $run++) {
             foreach ($k in $cpuBefore.Keys) { $cpu[$k] = Get-CpuDelta $cpuBefore[$k] $cpuAfter[$k] ($t1 - $t0) }
             $cpu | ConvertTo-Json -Depth 4 | Set-Content "$localBase-cpu.json" -Encoding UTF8
 
-            # Restarts / OOMKills during the scenario invalidate it.
-            $restarts = ((& kubectl get pod $sutPod -n $Namespace -o jsonpath='{.status.containerStatuses[0].restartCount}') | Out-String).Trim()
+            # Restarts / OOMKills during the scenario invalidate every step that had
+            # not finished before the first restart (the analyzer uses the epochs).
+            $restartInfo = Get-RestartInfo $sutPod $t0
+            $restarts = $restartInfo.count
 
             Start-Sleep -Seconds 10  # let Prometheus scrape the tail
             Export-Prometheus $k6Pod $t0 ($t1 + 10) "benchmark-$($benchProfile -replace '-bulkhead','')" "$localBase-prometheus.json"
@@ -335,10 +479,12 @@ for ($run = 1; $run -le $Runs; $run++) {
 
             $manifest.executions += [ordered]@{
                 run = $run; profile = $benchProfile; scenario = $scenario; pod = $sutPod; image = $imageId
-                k6_exit = $rc; restarts = $restarts; start = $t0; end = $t1
+                k6_exit = $rc; restarts = $restarts; restart_epochs = @($restartInfo.epochs)
+                steps = $item.steps; warmup_rate = $item.warmup; start = $t0; end = $t1
             }
             $manifest | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $LocalRunDir "manifest.json") -Encoding UTF8
-            Write-Host "  -> done (k6 exit=$rc, restarts=$restarts, sut cpu=$($cpu.sut.avg_cores) cores, throttled=$($cpu.sut.throttled_s)s, pg cpu=$($cpu.postgres.avg_cores))" -ForegroundColor DarkGray
+            $color = if ($restarts -ne "0") { "Yellow" } else { "DarkGray" }
+            Write-Host "  -> done (k6 exit=$rc, restarts=$restarts, sut cpu=$($cpu.sut.avg_cores) cores, throttled=$($cpu.sut.throttled_s)s, pg cpu=$($cpu.postgres.avg_cores))" -ForegroundColor $color
         }
     }
 }
@@ -352,6 +498,15 @@ $manifest.finished_at = (Get-Date).ToString("o")
 $manifest | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $LocalRunDir "manifest.json") -Encoding UTF8
 
 Write-Host "`nAll runs finished. Analysing $LocalRunDir ..." -ForegroundColor Green
+# The baseline recorded in manifest.json is merged automatically by the analyzer.
 & python scripts/analyze_results.py $LocalRunDir
 Write-Host "Report: $LocalRunDir/report.md  |  Charts: $LocalRunDir/charts/" -ForegroundColor Green
+if ($Baseline) {
+    Write-Host "Report merges baseline $Baseline (valid steps) + this run set (new/re-run steps)." -ForegroundColor Green
+    # Executions that restarted again: the planner would schedule them once more.
+    $again = @($manifest.executions | Where-Object { $_.restarts -ne "0" })
+    if ($again.Count -gt 0) {
+        Write-Host "WARNING: $($again.Count) executions restarted again; check report.md 'Excluded steps'." -ForegroundColor Yellow
+    }
+}
 

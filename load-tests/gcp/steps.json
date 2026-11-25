@@ -1,0 +1,29 @@
+{
+  "_comment": [
+    "SINGLE SOURCE OF TRUTH for the offered-load steps (req/s or new streams/s).",
+    "Read by the k6 scripts (lib.js -> stepsFor) AND by scripts/analyze_results.py --make-plan,",
+    "which compares it with a baseline run set and schedules ONLY the missing/invalid steps.",
+    "profile_max: highest step worth running for a profile (its knee is far below it).",
+    "Extension steps above the baseline are only scheduled for profiles that showed no knee."
+  ],
+  "io-bound": {
+    "steps": [50, 100, 150, 200, 300, 400, 600, 800, 1000, 1200],
+    "profile_max": { "mvc-platform": 600, "mvc-virtual-bulkhead": 600 },
+    "_why": "WireMock receives 3x the offered rate: 1200 rps -> 3600 rps, validated before the run."
+  },
+  "cpu-bound": {
+    "steps": [100, 200, 300, 400, 500, 600, 1000, 1500, 2000, 2500, 3000],
+    "_why": "Baseline: ~0.47 cores at 600 rps (~0.8 ms CPU/request) -> 2 vCPU saturate near 2500 rps."
+  },
+  "db-pool": {
+    "steps": [100, 200, 300, 400, 500, 600, 800]
+  },
+  "streaming-sse": {
+    "steps": [5, 10, 20, 40, 80, 120, 160, 200],
+    "profile_max": { "mvc-platform": 80 },
+    "_why": "200 new streams/s x 5 s = ~1000 concurrent streams; bounded by k6 VU memory, not by the SUT."
+  },
+  "downstream-validation": {
+    "steps": [300, 600, 900, 1200, 1800, 2400, 3000, 3600]
+  }
+}

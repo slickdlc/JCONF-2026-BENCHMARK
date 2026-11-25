@@ -16,6 +16,22 @@
 //    scripts/analyze_results.py consumes. Raw samples: --out csv=*.csv.gz.
 // ==============================================================================
 
+// Default steps of every scenario (shared with scripts/analyze_results.py --make-plan).
+// The runner overrides them with STEPS=... to execute only what a baseline is missing.
+const STEP_CONFIG = JSON.parse(open('./steps.json'));
+
+export function stepsFor(scenarioName) {
+  const cfg = STEP_CONFIG[scenarioName];
+  if (!cfg || !Array.isArray(cfg.steps)) throw new Error(`steps.json has no steps for ${scenarioName}`);
+  return cfg.steps;
+}
+
+// Actual schedule of the scenarios built by buildSteppedOptions(). handleSummary
+// runs in a VU whose init code has executed too, so this is populated there.
+// Written into the summary meta so the analyzer can map every step to wall-clock
+// time (CPU per step, restart contamination) without guessing the offsets.
+let SCHEDULE = null;
+
 export function parseSteps(defaultSteps) {
   const raw = __ENV.STEPS;
   if (!raw) return defaultSteps;
@@ -50,9 +66,16 @@ export function buildSteppedOptions(cfg) {
 
   const scenarios = {};
   const thresholds = {};
+  const schedule = {};
   let t = 0;
 
   const add = (name, rate, duration) => {
+    schedule[name] = {
+      rate,
+      start_s: t,
+      duration_s: durationToSeconds(duration),
+      graceful_stop_s: durationToSeconds(gracefulStop),
+    };
     const nominal = Math.ceil(rate * cfg.expectedLatencyS * 1.5) + 5;
     scenarios[name] = {
       executor: 'constant-arrival-rate',
@@ -83,6 +106,8 @@ export function buildSteppedOptions(cfg) {
   if (warmupRate > 0) add('warmup', warmupRate, warmupDuration);
   steps.forEach((rate) => add(`step_${String(rate).padStart(4, '0')}`, rate, stepDuration));
 
+  SCHEDULE = { step_seconds: durationToSeconds(stepDuration), gap_s: gap, scenarios: schedule };
+
   return {
     scenarios,
     thresholds,
@@ -98,7 +123,8 @@ export function buildSteppedOptions(cfg) {
  */
 export function writeSummary(data, scenarioName) {
   const path = __ENV.SUMMARY_PATH || `/results/${scenarioName}-summary.json`;
-  const stepSeconds = durationToSeconds(__ENV.STEP_DURATION || '45s');
+  // Real step duration of THIS script (it was hard-coded to 45s before).
+  const stepSeconds = SCHEDULE ? SCHEDULE.step_seconds : durationToSeconds(__ENV.STEP_DURATION || '45s');
   const meta = {
     scenario: scenarioName,
     profile: __ENV.PROFILE || 'unknown',
@@ -107,6 +133,12 @@ export function writeSummary(data, scenarioName) {
     git_sha: __ENV.GIT_SHA || '',
     image: __ENV.IMAGE || '',
     step_seconds: stepSeconds,
+    steps_env: __ENV.STEPS || '',
+    schedule: SCHEDULE,
+    // Wall-clock start of the k6 test: maps every step to Prometheus/K8s timestamps.
+    started_epoch: data.state && data.state.testRunDurationMs
+      ? (Date.now() - data.state.testRunDurationMs) / 1000
+      : null,
     finished_at: new Date().toISOString(),
   };
 

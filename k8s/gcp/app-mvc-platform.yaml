@@ -32,7 +32,19 @@ spec:
           ports:
             - containerPort: 8081
               name: http
+            - containerPort: 8090
+              name: management
           env:
+            # Actuator on a SEPARATE port = separate Tomcat connector + thread pool.
+            # Before, probes queued behind the 50 busy Tomcat threads (io-bound) or
+            # waited for a Hikari connection (db-pool health check) -> liveness
+            # failures -> pod restarts in the middle of the scenario. The
+            # liveness/readiness groups do NOT include the DB health check.
+            # Set via env so the already-pushed images are reused unchanged.
+            - name: MANAGEMENT_SERVER_PORT
+              value: "8090"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
             - name: DOWNSTREAM_URL
               value: "http://wiremock:8080"
             - name: SPRING_DATASOURCE_URL
@@ -72,17 +84,20 @@ spec:
               memory: "2048Mi"
           readinessProbe:
             httpGet:
-              path: /actuator/health
-              port: 8081
+              path: /actuator/health/readiness
+              port: management
             initialDelaySeconds: 12
             periodSeconds: 2
+            timeoutSeconds: 2
             failureThreshold: 20
           livenessProbe:
             httpGet:
-              path: /actuator/health
-              port: 8081
+              path: /actuator/health/liveness
+              port: management
             initialDelaySeconds: 30
             periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 6
 ---
 apiVersion: v1
 kind: Service
@@ -96,6 +111,9 @@ spec:
     - port: 8081
       targetPort: 8081
       name: http
+    - port: 8090
+      targetPort: 8090
+      name: management
   selector:
     app: app-mvc-platform
 

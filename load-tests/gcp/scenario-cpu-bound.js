@@ -1,20 +1,22 @@
 // ==============================================================================
 // Scenario 2: CPU-bound (/api/compute -> 10,000 x SHA-256).
 // The SUT has exactly 2 vCPUs (Guaranteed QoS + -XX:ActiveProcessorCount=2).
-// Previous run saturated at ~420-480 rps; steps go beyond that to locate the knee
-// and observe how each model degrades once CPU is exhausted (queueing vs errors).
+// Run 20261124-090229 (c4 nodes, SHA-NI): ~0.8 ms CPU/request, only ~0.47 cores at
+// 600 rps -> the CPU never saturated. Steps (load-tests/gcp/steps.json) now go up to
+// 3000 rps to locate the knee (~2500 rps expected) and observe how each model
+// degrades once CPU is exhausted (queueing vs errors).
 // ==============================================================================
 import http from 'k6/http';
 import { check } from 'k6';
-import { buildSteppedOptions, writeSummary } from './lib.js';
+import { buildSteppedOptions, stepsFor, writeSummary } from './lib.js';
 
 export const options = buildSteppedOptions({
-  steps: [100, 200, 300, 400, 500, 600],
+  steps: stepsFor('cpu-bound'),
   stepDuration: '45s',
   warmupRate: 100,
   warmupDuration: '30s',
   expectedLatencyS: 0.05,
-  maxVUsCap: 400,
+  maxVUsCap: 1000,
 });
 
 const BASE_URL = __ENV.TARGET_URL || 'http://localhost:8081';

@@ -6,15 +6,16 @@
 //   mvc-platform : Tomcat 50 threads / 0.3 s  ~= 166 rps, then queueing
 //   mvc-virtual  : bounded only by downstream / CPU
 //   webflux      : bounded only by downstream / CPU
-// Downstream receives 3x the offered rate (e.g. 600 rps -> 1800 rps on WireMock):
-// ALWAYS run scripts/validate-downstream.* first to prove WireMock is not the bottleneck.
+// Downstream receives 3x the offered rate (e.g. 1200 rps -> 3600 rps on WireMock):
+// the runner validates WireMock up to that rate first and trims io-bound steps
+// that WireMock cannot serve cleanly (scenario-downstream-validation.js).
 // ==============================================================================
 import http from 'k6/http';
 import { check } from 'k6';
-import { buildSteppedOptions, writeSummary } from './lib.js';
+import { buildSteppedOptions, stepsFor, writeSummary } from './lib.js';
 
 export const options = buildSteppedOptions({
-  steps: [50, 100, 150, 200, 300, 400, 600],
+  steps: stepsFor('io-bound'),
   stepDuration: '45s',
   warmupRate: 30,
   warmupDuration: '30s',

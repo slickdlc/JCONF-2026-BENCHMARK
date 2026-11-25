@@ -2,7 +2,8 @@
 // Scenario 4: Long-lived SSE streams (/api/stream).
 // Each stream = SSE_EVENTS (200) events every SSE_INTERVAL_MS (25 ms) => ~5 s.
 // The OPEN model offers N NEW streams/s, so concurrent open streams ~= N x 5 s:
-//   step 5 -> ~25 streams ... step 80 -> ~400 concurrent streams.
+//   step 5 -> ~25 streams ... step 200 -> ~1000 concurrent streams.
+// (Upper steps are bounded by k6 VU memory: each VU buffers the whole ~90 KB body.)
 //
 // Expected:
 //   mvc-platform : producer pool = 50 OS threads -> ~50 concurrent streams
@@ -25,7 +26,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 import { Trend, Rate } from 'k6/metrics';
-import { buildSteppedOptions, writeSummary } from './lib.js';
+import { buildSteppedOptions, stepsFor, writeSummary } from './lib.js';
 
 const EVENTS = parseInt(__ENV.SSE_EVENTS || '200', 10);
 const INTERVAL_MS = parseInt(__ENV.SSE_INTERVAL_MS || '25', 10);
@@ -37,12 +38,12 @@ const eventsReceived = new Trend('sse_events_received');
 const completeStream = new Rate('sse_complete_stream');
 
 export const options = buildSteppedOptions({
-  steps: [5, 10, 20, 40, 80],
+  steps: stepsFor('streaming-sse'),
   stepDuration: '45s',
   warmupRate: 5,
   warmupDuration: '20s',
   expectedLatencyS: NOMINAL_S + 1,
-  maxVUsCap: 1200,
+  maxVUsCap: 2000,
   gracefulStop: '60s',
   extraTrendMetrics: ['sse_stream_duration_ms', 'sse_ttfb_ms', 'sse_events_received'],
   extraRateMetrics: ['sse_complete_stream'],
