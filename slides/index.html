@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>¿Todavía necesitas programación reactiva? — JCONF 2026 Java Perú</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-card: #111827;
+      --bg-code: #0f172a;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;     /* WebFlux */
+      --green: #10b981;      /* Virtual Threads */
+      --red: #f43f5e;        /* Platform Threads */
+      --amber: #f59e0b;      /* Bulkhead / Highlight */
+      --purple: #a78bfa;     /* Java / JEP */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #020617;
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #stage {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .deck {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      background: var(--bg);
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      transform-origin: center center;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 42px 56px 52px 56px;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-start;
+      background:
+        radial-gradient(circle at 90% 10%, rgba(56, 189, 248, 0.07), transparent 40%),
+        radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.06), transparent 40%),
+        var(--bg);
+    }
+
+    .slide.active {
+      display: flex;
+      animation: fadeIn 0.18s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0.5; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .tag {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .tag.green { background: rgba(16, 185, 129, 0.12); color: var(--green); border-color: rgba(16, 185, 129, 0.3); }
+    .tag.amber { background: rgba(245, 158, 11, 0.12); color: var(--amber); border-color: rgba(245, 158, 11, 0.3); }
+    .tag.red   { background: rgba(244, 63, 94, 0.12); color: var(--red); border-color: rgba(244, 63, 94, 0.3); }
+    .tag.purple{ background: rgba(167, 139, 250, 0.12); color: var(--purple); border-color: rgba(167, 139, 250, 0.3); }
+
+    .event-pill {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    h1 {
+      font-size: 56px;
+      line-height: 1.12;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      font-size: 38px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin-bottom: 20px;
+    }
+
+    h3 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    p, li {
+      font-size: 23px;
+      line-height: 1.4;
+      color: #e2e8f0;
+    }
+
+    .muted { color: var(--muted); }
+    .hl-blue { color: var(--accent); font-weight: 700; }
+    .hl-green { color: var(--green); font-weight: 700; }
+    .hl-red { color: var(--red); font-weight: 700; }
+    .hl-amber { color: var(--amber); font-weight: 700; }
+    .hl-purple { color: var(--purple); font-weight: 700; }
+
+    .center-hero {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      flex: 1;
+      align-items: stretch;
+    }
+
+    .grid-2-chart {
+      display: grid;
+      grid-template-columns: 2.15fr 1fr;
+      gap: 24px;
+      flex: 1;
+      align-items: center;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      flex: 1;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card.border-red { border-top: 4px solid var(--red); }
+    .card.border-green { border-top: 4px solid var(--green); }
+    .card.border-blue { border-top: 4px solid var(--accent); }
+    .card.border-amber { border-top: 4px solid var(--amber); }
+
+    .kpi {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+
+    .kpi .num {
+      font-size: 48px;
+      font-weight: 900;
+      line-height: 1.05;
+      margin-bottom: 6px;
+    }
+
+    .kpi .label {
+      font-size: 20px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .chart-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      max-height: 540px;
+    }
+
+    .chart-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    pre {
+      background: var(--bg-code);
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+    }
+
+    .kw { color: #c084fc; font-weight: 600; }
+    .ty { color: #38bdf8; }
+    .fn { color: #fde047; }
+    .st { color: #34d399; }
+    .cm { color: #64748b; font-style: italic; }
+
+    code {
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 0.88em;
+      color: #f1f5f9;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 20px;
+      background: var(--bg-card);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 15px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #1e293b;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 17px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    ul.clean li {
+      position: relative;
+      padding-left: 26px;
+    }
+
+    ul.clean li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-weight: 900;
+    }
+
+    .callout {
+      border-left: 4px solid var(--amber);
+      background: rgba(245, 158, 11, 0.09);
+      padding: 14px 18px;
+      border-radius: 0 10px 10px 0;
+      font-size: 20px;
+      color: #fef3c7;
+      margin-top: auto;
+    }
+
+    .callout.green {
+      border-left-color: var(--green);
+      background: rgba(16, 185, 129, 0.09);
+      color: #d1fae5;
+    }
+
+    .slide-footer {
+      position: absolute;
+      bottom: 14px;
+      left: 56px;
+      right: 56px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #64748b;
+      pointer-events: none;
+    }
+
+    #hud {
+      position: fixed;
+      bottom: 14px;
+      right: 20px;
+      display: flex;
+      gap: 8px;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #hud button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 9px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    #hud button:hover { background: #334155; }
+    #hud button.active-mode { background: var(--amber); color: #0b1120; border-color: var(--amber); }
+
+    #overview {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.95);
+      z-index: 100;
+      display: none;
+      padding: 32px;
+      overflow-y: auto;
+    }
+    #overview.open { display: block; }
+    #overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+      max-width: 1400px;
+      margin: 20px auto 0;
+    }
+    .ov-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+    }
+    .ov-item:hover { border-color: var(--accent); }
+    .ov-item.current { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+    .ov-num { font-size: 12px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+    .ov-title { font-size: 15px; font-weight: 700; color: var(--text); }
+
+    @media print {
+      html, body { background: var(--bg); overflow: visible; height: auto; }
+      #hud, #overview { display: none !important; }
+      #stage { display: block; height: auto; }
+      .deck { width: 100%; height: auto; transform: none !important; box-shadow: none; }
+      .slide {
+        display: flex !important;
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        page-break-after: always;
+        break-after: page;
+      }
+      @page { size: 1280px 720px; margin: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="stage">
+  <div class="deck" id="deck">
+
+    <!-- SLIDE 1: TÍTULO -->
+    <section class="slide active" data-id="1" data-short="1" data-title="Título">
+      <div class="slide-top">
+        <span class="tag">JCONF 2026 · Java Perú</span>
+        <span class="event-pill">Sábado 28 de noviembre de 2026</span>
+      </div>
+      <div class="center-hero">
+        <h1 style="font-size: 56px; max-width: 1080px;">
+          ¿Todavía necesitas programación reactiva?<br>
+          <span class="hl-green">Virtual Threads</span> vs <span class="hl-blue">WebFlux</span> en Spring Boot,<br>
+          con datos reales
+        </h1>
+        <p style="font-size: 24px; color: var(--muted); margin-top: 12px;">
+          Java 25 LTS · Spring Boot 4.2 · GKE <code>c4-standard-4</code>
+        </p>
+        <div style="margin-top: 44px; font-size: 22px; font-weight: 700;">
+          Hans De La Cruz <span class="muted">· JCONF 2026 · Java Perú</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>JCONF 2026 · Java Perú</span>
+        <span>1 / 25</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: LA PREGUNTA -->
+    <section class="slide" data-id="2" data-title="La pregunta">
+      <div class="slide-top">
+        <span class="tag">Contexto</span>
+        <span class="event-pill">Encuesta rápida</span>
+      </div>
+      <div class="center-hero" style="align-items: center; text-align: center;">
+        <h1 style="font-size: 58px; max-width: 980px;">
+          Spring Boot 4.2 + Java 25:<br>
+          <span class="hl-blue">¿sigo necesitando Mono / Flux?</span>
+        </h1>
+        <div class="grid-2" style="width: 100%; max-width: 860px; margin-top: 44px; flex: 0;">
+          <div class="card border-blue" style="text-align: left;">
+            <h3>✋ ¿Quién usa WebFlux hoy?</h3>
+          </div>
+          <div class="card border-green" style="text-align: left;">
+            <h3>✋ ¿Quién lo eligió por rendimiento?</h3>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 1 · Contexto</span><span>2 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 3: LOS 3 CONTENDIENTES -->
+    <section class="slide" data-id="3" data-short="1" data-title="Los 3 contendientes">
+      <div class="slide-top">
+        <span class="tag">Contexto</span>
+        <span class="event-pill"><code>/api/aggregate</code></span>
+      </div>
+      <h2>Los 3 contendientes</h2>
+      <div class="grid-3">
+        <div class="card border-red">
+          <h3 class="hl-red">MVC Platform</h3>
+          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;">Tomcat · 50 hilos OS</p>
+          <pre><span class="kw">var</span> a = supplyAsync(svc::callA, pool50);
+<span class="kw">var</span> b = supplyAsync(svc::callB, pool50);
+<span class="kw">var</span> c = supplyAsync(svc::callC, pool50);
+CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</span>();</pre>
+        </div>
+
+        <div class="card border-green">
+          <h3 class="hl-green">MVC Virtual Threads</h3>
+          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;"><code>virtual.enabled=true</code></p>
+          <pre><span class="kw">var</span> a = supplyAsync(svc::callA, vtExec);
+<span class="kw">var</span> b = supplyAsync(svc::callB, vtExec);
+<span class="kw">var</span> c = supplyAsync(svc::callC, vtExec);
+CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</span>();</pre>
+        </div>
+
+        <div class="card border-blue">
+          <h3 class="hl-blue">WebFlux (Netty)</h3>
+          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;">Reactor + R2DBC</p>
+          <pre><span class="kw">return</span> Mono.<span class="fn">zip</span>(
+  svc.<span class="fn">callA</span>(),
+  svc.<span class="fn">callB</span>(),
+  svc.<span class="fn">callC</span>()
+).<span class="fn">map</span>(AggregatedResponse::<span class="kw">from</span>);</pre>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 1 · Contexto</span><span>3 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 4: LO QUE CAMBIÓ EN JAVA 25 -->
+    <section class="slide" data-id="4" data-title="Java 25 LTS">
+      <div class="slide-top">
+        <span class="tag purple">Java 25 LTS</span>
+        <span class="event-pill">Sin <code>--enable-preview</code></span>
+      </div>
+      <h2>Lo que cambió en Java 25 LTS</h2>
+      <div class="grid-3" style="flex: 0.72;">
+        <div class="card">
+          <span class="tag red" style="align-self: flex-start; margin-bottom: 14px;">JDK 21</span>
+          <h3>Pinning</h3>
+          <p class="muted"><code>synchronized</code> fijaba el hilo virtual al carrier.</p>
+        </div>
+        <div class="card">
+          <span class="tag purple" style="align-self: flex-start; margin-bottom: 14px;">JDK 24 · JEP 491</span>
+          <h3>Sin pinning</h3>
+          <p class="muted"><code>synchronized</code> ya desmonta el hilo virtual.</p>
+        </div>
+        <div class="card border-green">
+          <span class="tag green" style="align-self: flex-start; margin-bottom: 14px;">JDK 25 · JEP 506</span>
+          <h3>ScopedValue final</h3>
+          <p class="muted">Reemplazo inmutable para <code>ThreadLocal</code>.</p>
+        </div>
+      </div>
+      <div class="callout green" style="margin-top: 24px;">
+        <strong>Pinning en JDK 25:</strong> 64 hilos en <code>synchronized</code> (200 ms) → <strong>218 ms</strong> (vs 6.400 ms con pinning).
+      </div>
+      <div class="slide-footer"><span>Bloque 1 · Contexto</span><span>4 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 5: EL LABORATORIO -->
+    <section class="slide" data-id="5" data-short="1" data-title="El laboratorio">
+      <div class="slide-top">
+        <span class="tag">Metodología</span>
+        <span class="event-pill">GKE · 2 nodos <code>c4-standard-4</code></span>
+      </div>
+      <h2>El laboratorio en GKE</h2>
+      <div class="grid-2" style="align-items: center;">
+        <div class="card" style="padding: 18px; align-items: center;">
+          <svg viewBox="0 0 540 360" width="100%" style="max-height: 410px;">
+            <rect x="15" y="15" width="235" height="330" rx="12" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+            <text x="30" y="42" fill="#94a3b8" font-size="13" font-weight="700">NODO INFRA</text>
+            <rect x="35" y="65" width="195" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="132" y="95" fill="#f8fafc" font-size="16" font-weight="700" text-anchor="middle">k6 2.4.0</text>
+            <text x="132" y="115" fill="#94a3b8" font-size="12" text-anchor="middle">Modelo abierto</text>
+
+            <rect x="35" y="155" width="195" height="65" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="132" y="185" fill="#f8fafc" font-size="16" font-weight="700" text-anchor="middle">WireMock 3.13</text>
+            <text x="132" y="205" fill="#94a3b8" font-size="12" text-anchor="middle">100 / 200 / 300 ms</text>
+
+            <rect x="35" y="245" width="195" height="65" rx="8" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+            <text x="132" y="275" fill="#f8fafc" font-size="16" font-weight="700" text-anchor="middle">PostgreSQL 18.7</text>
+            <text x="132" y="295" fill="#94a3b8" font-size="12" text-anchor="middle">Pool 10 · 20 ms</text>
+
+            <rect x="290" y="15" width="235" height="330" rx="12" fill="#0f172a" stroke="#10b981" stroke-width="2"/>
+            <text x="305" y="42" fill="#10b981" font-size="13" font-weight="700">NODO SUT (Aislado)</text>
+
+            <rect x="310" y="95" width="195" height="145" rx="10" fill="#111827" stroke="#10b981" stroke-width="2"/>
+            <text x="407" y="132" fill="#f8fafc" font-size="17" font-weight="700" text-anchor="middle">Spring Boot 4.2</text>
+            <text x="407" y="156" fill="#cbd5e1" font-size="13" text-anchor="middle">JDK 25 LTS</text>
+            <text x="407" y="185" fill="#10b981" font-size="15" font-weight="700" text-anchor="middle">2 vCPU Guaranteed</text>
+            <text x="407" y="206" fill="#f8fafc" font-size="13" text-anchor="middle">1 GB Heap · :8090</text>
+
+            <rect x="310" y="265" width="195" height="45" rx="8" fill="#1e293b"/>
+            <text x="407" y="293" fill="#94a3b8" font-size="13" text-anchor="middle">Digest @sha256</text>
+
+            <path d="M230 97 L310 155" stroke="#38bdf8" stroke-width="2.5" fill="none"/>
+            <path d="M310 185 L230 185" stroke="#f59e0b" stroke-width="2.5" fill="none"/>
+            <path d="M310 215 L230 275" stroke="#a78bfa" stroke-width="2.5" fill="none"/>
+          </svg>
+        </div>
+        <ul class="clean">
+          <li>App sola en su nodo (<strong>2 vCPU Guaranteed</strong>).</li>
+          <li>Mismo <code>JAVA_OPTS</code> en las 3 variantes.</li>
+          <li>WireMock validado hasta <strong>3.600 rps</strong>.</li>
+          <li>Imágenes fijadas por <code>@sha256</code>.</li>
+        </ul>
+      </div>
+      <div class="slide-footer"><span>Bloque 2 · Metodología</span><span>5 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 6: CÓMO SE MIDE -->
+    <section class="slide" data-id="6" data-title="Cómo se mide">
+      <div class="slide-top">
+        <span class="tag">Metodología</span>
+        <span class="event-pill">Sin Coordinated Omission</span>
+      </div>
+      <h2>Cómo se mide</h2>
+      <div class="grid-2">
+        <div class="card" style="justify-content: center;">
+          <h3>Modelo abierto (<code>constant-arrival-rate</code>)</h3>
+          <svg viewBox="0 0 460 210" width="100%" style="margin: 16px 0;">
+            <polyline points="30,180 90,180 90,150 150,150 150,120 210,120 210,90 270,90 270,60 330,60 330,30 410,30"
+                      fill="none" stroke="#38bdf8" stroke-width="4"/>
+            <text x="40" y="202" fill="#94a3b8" font-size="14">50</text>
+            <text x="155" y="202" fill="#94a3b8" font-size="14">200</text>
+            <text x="275" y="202" fill="#94a3b8" font-size="14">600</text>
+            <text x="360" y="202" fill="#94a3b8" font-size="14">1000 rps</text>
+          </svg>
+          <p class="muted">La carga ofrecida no frena cuando la app se atora.</p>
+        </div>
+        <div class="card" style="justify-content: center;">
+          <ul class="clean">
+            <li><strong>3 repeticiones</strong> en orden aleatorio.</li>
+            <li><strong>Pod nuevo</strong> en cada ejecución.</li>
+            <li>Latencia <strong>solo de respuestas OK</strong>.</li>
+            <li>Reportado como <strong>media ± IC 95 %</strong>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 2 · Metodología</span><span>6 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 7: REPOSITORIO (QR) -->
+    <section class="slide" data-id="7" data-short="1" data-title="Repositorio (QR)">
+      <div class="slide-top">
+        <span class="tag">Código y resultados</span>
+        <span class="event-pill">100 % reproducible</span>
+      </div>
+      <h2>Repositorio del benchmark</h2>
+      <div class="grid-2" style="align-items: center;">
+        <div>
+          <p style="font-size: 24px; margin-bottom: 18px;">
+            <span class="hl-blue">github.com/slickdlc/JCONF-2026-BENCHMARK</span>
+          </p>
+          <ul class="clean" style="margin-bottom: 24px;">
+            <li>Apps Spring Boot 4.2 + Java 25</li>
+            <li>Scripts k6 y Terraform GKE</li>
+            <li>Resultados completos (<code>report.md</code>)</li>
+          </ul>
+          <pre>docker compose --profile mvc-virtual up -d</pre>
+        </div>
+        <div class="card" style="align-items: center; justify-content: center; padding: 28px;">
+          <img src="assets/repo-qr.svg" alt="QR Repositorio JCONF-2026-BENCHMARK" style="width: 270px; height: 270px; border-radius: 16px; box-shadow: 0 10px 30px rgba(56, 189, 248, 0.2);" />
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 2 · Metodología</span><span>7 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 8: ESCENARIOS PROBADOS -->
+    <section class="slide" data-id="8" data-short="1" data-title="Escenarios probados">
+      <div class="slide-top">
+        <span class="tag green">Suite k6</span>
+        <span class="event-pill">4 cargas de trabajo reales</span>
+      </div>
+      <h2>Escenarios que probamos</h2>
+      <div class="grid-2" style="grid-template-rows: 1fr 1fr; gap: 20px;">
+        <div class="card border-blue">
+          <h3 class="hl-blue">1. I/O-bound · <code>/api/aggregate</code></h3>
+          <p class="muted">Fan-out paralelo (100 / 200 / 300 ms) · 50 → 1.200 rps</p>
+        </div>
+        <div class="card border-red">
+          <h3 class="hl-red">2. CPU-bound · <code>/api/compute</code></h3>
+          <p class="muted">10.000 × SHA-256 por petición · 100 → 3.000 rps</p>
+        </div>
+        <div class="card border-amber">
+          <h3 class="hl-amber">3. DB-pool · <code>/api/db-read</code></h3>
+          <p class="muted">Pool 10 conex. · <code>pg_sleep(20 ms)</code> · 100 → 800 rps</p>
+        </div>
+        <div class="card border-green">
+          <h3 class="hl-green">4. Streaming SSE · <code>/api/stream</code></h3>
+          <p class="muted">Streams de 5 s (200 × 25 ms) · 5 → 200 streams/s</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 2 · Metodología</span><span>8 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 8: 3.1 I/O-BOUND HIPÓTESIS -->
+    <section class="slide" data-id="9" data-title="I/O-bound: Hipótesis">
+      <div class="slide-top">
+        <span class="tag">3.1 · I/O-bound</span>
+        <span class="event-pill">Fan-out: 100 / 200 / 300 ms</span>
+      </div>
+      <div class="center-hero">
+        <h2>Escenario 1: I/O-bound</h2>
+        <div class="kpi" style="width: 100%; max-width: 780px; margin-top: 18px;">
+          <div class="label" style="margin-bottom: 10px;">Hipótesis para 50 hilos de Tomcat</div>
+          <div class="num hl-red" style="font-size: 62px;">50 / 0,3 s ≈ 166 rps</div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>9 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 9: I/O-BOUND THROUGHPUT -->
+    <section class="slide" data-id="10" data-short="1" data-title="I/O-bound: Throughput">
+      <div class="slide-top">
+        <span class="tag">3.1 · I/O-bound</span>
+        <span class="event-pill">Throughput</span>
+      </div>
+      <h2>I/O-bound: Virtual Threads alcanza a WebFlux</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/io-throughput.png" alt="I/O-bound Throughput" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-red">150 rps</div>
+            <div class="label">Máx. sostenible Platform</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-green">≥ 1.000 rps</div>
+            <div class="label">VT y WebFlux sin saturar (1.200 con n=1)</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>10 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 10: I/O-BOUND LATENCIA -->
+    <section class="slide" data-id="11" data-short="1" data-title="I/O-bound: La cola invisible">
+      <div class="slide-top">
+        <span class="tag">3.1 · I/O-bound</span>
+        <span class="event-pill">Latencia p99</span>
+      </div>
+      <h2>La cola invisible (300 rps, 0 % errores)</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/io-latency.png" alt="I/O-bound Latency p99" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-red">9.023 ms</div>
+            <div class="label">p99 en Platform (cola oculta)</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-green">302 ms</div>
+            <div class="label">p99 en Virtual Threads y WebFlux</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>11 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 11: LA DIFERENCIA REAL: CPU -->
+    <section class="slide" data-id="12" data-short="1" data-title="⭐ La diferencia real: CPU">
+      <div class="slide-top">
+        <span class="tag amber">⭐ Hallazgo clave</span>
+        <span class="event-pill">I/O-bound · Consumo de CPU</span>
+      </div>
+      <h2>⭐ Misma latencia, distinta factura</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/io-cpu.png" alt="I/O-bound CPU" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-amber">3,4× más CPU</div>
+            <div class="label">A 1.000 rps: 0,86 vs 0,25 cores</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-blue">2,6× a 600 rps</div>
+            <div class="label">0,44 vs 0,17 cores</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>12 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 12: BULKHEAD -->
+    <section class="slide" data-id="13" data-title="Virtual Threads + Bulkhead">
+      <div class="slide-top">
+        <span class="tag amber">3.1 · I/O-bound</span>
+        <span class="event-pill">Bulkhead con <code>Semaphore(50)</code></span>
+      </div>
+      <h2>Hilos virtuales sin freno + Bulkhead</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/io-bulkhead-errors.png" alt="Bulkhead Errors" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-amber">170 rps</div>
+            <div class="label">Techo controlado (503 al resto)</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-red">1,3 s p99</div>
+            <div class="label">Por <code>acquire-timeout</code> de 1 s</div>
+          </div>
+          <div class="callout">Usa bulkhead, pero con <strong>timeout corto</strong>.</div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>13 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 13: 3.2 CPU-BOUND -->
+    <section class="slide" data-id="14" data-short="1" data-title="CPU-bound: Ningún modelo crea CPU">
+      <div class="slide-top">
+        <span class="tag">3.2 · CPU-bound</span>
+        <span class="event-pill">10.000 × SHA-256</span>
+      </div>
+      <h2>Ningún modelo de concurrencia crea CPU</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/cpu-throughput.png" alt="CPU-bound Throughput" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-green">2.500 rps</div>
+            <div class="label">VT y WebFlux (2 vCPU)</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-red">2.000 rps</div>
+            <div class="label">Platform (p99 a 2500: 698 vs 61 vs 28 ms)</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>14 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 14: CPU-BOUND THROTTLING -->
+    <section class="slide" data-id="15" data-title="¿Por qué pierde plataforma en CPU?">
+      <div class="slide-top">
+        <span class="tag">3.2 · CPU-bound</span>
+        <span class="event-pill">Hipótesis con evidencia</span>
+      </div>
+      <h2>¿Por qué pierde Platform cerca del límite?</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/cpu-throttling.png" alt="CFS Throttling" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-red">≈ 171 s</div>
+            <div class="label">CFS throttling en Platform</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-green">3 – 9 s</div>
+            <div class="label">Virtual Threads y WebFlux</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>15 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 15: 3.3 DB-POOL -->
+    <section class="slide" data-id="16" data-short="1" data-title="DB-pool: El embudo">
+      <div class="slide-top">
+        <span class="tag">3.3 · DB-pool</span>
+        <span class="event-pill">10 conexiones · 20 ms</span>
+      </div>
+      <h2>El embudo está en el pool (500 rps teóricos)</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/db-throughput.png" alt="DB-pool Throughput" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-amber">400 rps</div>
+            <div class="label">Máx. sostenible en los 3 (meseta ≈ 520)</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-red">p99 ≈ 3 s</div>
+            <div class="label">Por encima de 500 rps</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>16 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 16: DB-POOL ERRORES -->
+    <section class="slide" data-id="17" data-title="Más hilos ≠ más base de datos">
+      <div class="slide-top">
+        <span class="tag">3.3 · DB-pool</span>
+        <span class="event-pill">HikariCP timeout 5 s</span>
+      </div>
+      <h2>Más hilos ≠ más base de datos</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/db-errors.png" alt="DB-pool Errors" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-green">0,8 – 1 %</div>
+            <div class="label">Errores solo en Virtual Threads</div>
+          </div>
+          <div class="callout green">Dimensiona el pool o pon un <strong>bulkhead</strong> delante.</div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>17 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 17: 3.4 SSE PLATFORM -->
+    <section class="slide" data-id="18" data-title="SSE: Un hilo por stream">
+      <div class="slide-top">
+        <span class="tag">3.4 · Streaming SSE</span>
+        <span class="event-pill">Streams de 5 s</span>
+      </div>
+      <h2>SSE: un hilo de plataforma por stream</h2>
+      <div class="grid-3" style="flex: 0.72;">
+        <div class="card border-red">
+          <div style="font-size: 52px; font-weight: 900;" class="hl-red">10 / s</div>
+          <p class="muted">Máximo sostenible (50 productores)</p>
+        </div>
+        <div class="card border-amber">
+          <div style="font-size: 52px; font-weight: 900;" class="hl-amber">27,6 s</div>
+          <p class="muted">TTFB p95 a 20 streams/s</p>
+        </div>
+        <div class="card border-red">
+          <div style="font-size: 52px; font-weight: 900;" class="hl-red">19 %</div>
+          <p class="muted">Streams completos a 80/s</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>18 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 18: SSE VT VS WEBFLUX -->
+    <section class="slide" data-id="19" data-short="1" data-title="SSE: Virtual Threads = WebFlux">
+      <div class="slide-top">
+        <span class="tag">3.4 · Streaming SSE</span>
+        <span class="event-pill">Clientes rápidos</span>
+      </div>
+      <h2>SSE: empate técnico (VT = WebFlux)</h2>
+      <div class="grid-2-chart">
+        <div class="chart-box">
+          <img src="assets/charts/sse-throughput.png" alt="SSE Throughput" />
+        </div>
+        <div>
+          <div class="kpi">
+            <div class="num hl-green">200 / s</div>
+            <div class="label">≈ 1.000 streams abiertos · 100 % OK</div>
+          </div>
+          <div class="kpi">
+            <div class="num hl-blue">0,67 vs 0,59</div>
+            <div class="label">Cores de CPU (empate técnico)</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>19 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 19: LO QUE NO MEDIMOS -->
+    <section class="slide" data-id="20" data-short="1" data-title="Lo que NO medimos">
+      <div class="slide-top">
+        <span class="tag amber">Honestidad técnica</span>
+        <span class="event-pill">Backpressure</span>
+      </div>
+      <h2>Lo que NO medimos</h2>
+      <div class="grid-2" style="align-items: center;">
+        <div class="card border-amber" style="padding: 36px; text-align: center;">
+          <div style="font-size: 54px; margin-bottom: 14px;">⚠️</div>
+          <h3>Backpressure con clientes lentos</h3>
+          <p class="muted">k6 consume streams a máxima velocidad.</p>
+        </div>
+        <div class="card" style="padding: 36px;">
+          <ul class="clean">
+            <li><strong class="hl-blue">WebFlux:</strong> <code>request(n)</code>, buffer, drop, sample.</li>
+            <li><strong class="hl-green">MVC VT:</strong> bloqueo implícito en socket.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>20 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 20: DEMO EN VIVO -->
+    <section class="slide" data-id="21" data-title="Demo en vivo: JDK 25">
+      <div class="slide-top">
+        <span class="tag purple">Demo en vivo</span>
+        <span class="event-pill">JEP 491 &amp; JEP 506</span>
+      </div>
+      <h2>Demo: Pinning en JDK 25 y ScopedValue</h2>
+      <div class="grid-2">
+        <div class="card border-green">
+          <h3 class="hl-green">1. Pinning (JEP 491)</h3>
+          <pre style="margin: 12px 0;">GET /api/demo/pinning
+  ?mode=synchronized&amp;threads=64&amp;sleepMs=200</pre>
+          <p><strong>wallMs ≈ 218 ms</strong> <span class="muted">(vs 6.400 ms con pinning)</span></p>
+        </div>
+        <div class="card border-blue">
+          <h3 class="hl-blue">2. Memoria (JEP 506)</h3>
+          <pre style="margin: 12px 0;">GET /api/demo/threadlocal
+GET /api/demo/scopedvalue</pre>
+          <p class="muted"><code>ScopedValue</code>: inmutable y acotado al scope.</p>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 4 · Demo</span><span>21 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 21: RESUMEN EN UNA TABLA -->
+    <section class="slide" data-id="22" data-title="Resumen en una tabla">
+      <div class="slide-top">
+        <span class="tag">Síntesis</span>
+        <span class="event-pill">Media ± IC 95 %</span>
+      </div>
+      <h2>Resumen en una tabla</h2>
+      <table style="margin-top: 8px;">
+        <thead>
+          <tr>
+            <th>Escenario</th>
+            <th style="color: #fda4af;">Platform</th>
+            <th style="color: #6ee7b7;">Virtual Threads</th>
+            <th style="color: #7dd3fc;">WebFlux</th>
+            <th>Lectura</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>I/O-bound</strong></td>
+            <td class="hl-red">150 rps</td>
+            <td class="hl-green">≥ 1.000 rps</td>
+            <td class="hl-blue">≥ 1.000 rps</td>
+            <td>Platform limitado por hilos</td>
+          </tr>
+          <tr>
+            <td><strong>I/O CPU (1000 rps)</strong></td>
+            <td>—</td>
+            <td>0,86 cores</td>
+            <td class="hl-blue">0,25 cores</td>
+            <td><strong>WebFlux 3,4× menos CPU</strong></td>
+          </tr>
+          <tr>
+            <td><strong>CPU-bound</strong></td>
+            <td>2.000 rps</td>
+            <td class="hl-green">2.500 rps</td>
+            <td class="hl-blue">2.500 rps</td>
+            <td>Limitados por 2 vCPU</td>
+          </tr>
+          <tr>
+            <td><strong>DB-pool</strong></td>
+            <td>400 rps</td>
+            <td>400 rps</td>
+            <td>400 rps</td>
+            <td>El pool manda (≈ 520)</td>
+          </tr>
+          <tr>
+            <td><strong>SSE (streams/s)</strong></td>
+            <td class="hl-red">10 / s</td>
+            <td class="hl-green">≥ 200 / s</td>
+            <td class="hl-blue">≥ 200 / s</td>
+            <td>Empate con clientes rápidos</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="slide-footer"><span>Bloque 5 · Decisión</span><span>22 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 22: MATRIZ DE DECISIÓN -->
+    <section class="slide" data-id="23" data-short="1" data-title="Matriz de decisión">
+      <div class="slide-top">
+        <span class="tag green">Decisión</span>
+        <span class="event-pill">¿Qué elegir?</span>
+      </div>
+      <h2>Matriz de decisión</h2>
+      <table style="margin-top: 8px;">
+        <thead>
+          <tr>
+            <th>Escenario</th>
+            <th>Elección</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>REST / CRUD estándar</td>
+            <td class="hl-green">Virtual Threads</td>
+          </tr>
+          <tr>
+            <td>Equipo sin experiencia reactiva + JDBC / JPA</td>
+            <td class="hl-green">Virtual Threads</td>
+          </tr>
+          <tr>
+            <td>Fan-out masivo donde la CPU es la factura</td>
+            <td class="hl-blue">WebFlux (3,4× menos CPU)</td>
+          </tr>
+          <tr>
+            <td>Streaming con clientes lentos / control de flujo</td>
+            <td class="hl-blue">WebFlux</td>
+          </tr>
+          <tr>
+            <td>Base de datos o downstream limitado</td>
+            <td class="hl-amber">Dimensiona el pool + Bulkhead</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="slide-footer"><span>Bloque 5 · Decisión</span><span>23 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 23: 3 COSAS PARA LLEVARSE -->
+    <section class="slide" data-id="24" data-short="1" data-title="3 cosas para llevarse">
+      <div class="slide-top">
+        <span class="tag">Conclusiones</span>
+        <span class="event-pill">Takeaways</span>
+      </div>
+      <h2>3 cosas para llevarse</h2>
+      <div class="grid-3" style="flex: 0.78;">
+        <div class="card border-green">
+          <div style="font-size: 48px; font-weight: 900; color: var(--green); margin-bottom: 10px;">01</div>
+          <h3>Eliminan el límite de hilos, no los demás</h3>
+        </div>
+        <div class="card border-blue">
+          <div style="font-size: 48px; font-weight: 900; color: var(--accent); margin-bottom: 10px;">02</div>
+          <h3>WebFlux sigue ganando en CPU (3,4×)</h3>
+        </div>
+        <div class="card border-amber">
+          <div style="font-size: 48px; font-weight: 900; color: var(--amber); margin-bottom: 10px;">03</div>
+          <h3>Desconfía de tu propio benchmark</h3>
+        </div>
+      </div>
+      <div class="slide-footer"><span>Bloque 5 · Decisión</span><span>24 / 25</span></div>
+    </section>
+
+    <!-- SLIDE 24: GRACIAS + REPO -->
+    <section class="slide" data-id="25" data-short="1" data-title="Gracias + Repo">
+      <div class="slide-top">
+        <span class="tag">JCONF 2026 · Java Perú</span>
+        <span class="event-pill">Sábado 28 de noviembre</span>
+      </div>
+      <div class="grid-2" style="align-items: center;">
+        <div>
+          <h1 style="font-size: 62px;">¡Gracias!</h1>
+          <p style="font-size: 26px; color: var(--muted); margin-bottom: 28px;">¿Preguntas?</p>
+          <pre style="margin-bottom: 16px;">docker compose --profile mvc-virtual up -d</pre>
+          <p style="font-size: 20px;">Hans De La Cruz · <span class="hl-blue">github.com/slickdlc/JCONF-2026-BENCHMARK</span></p>
+        </div>
+        <div class="card" style="align-items: center; justify-content: center; padding: 28px;">
+          <img src="assets/repo-qr.svg" alt="QR Repositorio JCONF-2026-BENCHMARK" style="width: 250px; height: 250px; border-radius: 16px; box-shadow: 0 10px 30px rgba(56, 189, 248, 0.2);" />
+        </div>
+      </div>
+      <div class="slide-footer"><span>JCONF 2026 · Java Perú</span><span>25 / 25</span></div>
+    </section>
+
+  </div>
+</div>
+
+<div id="overview">
+  <div style="max-width: 1400px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+    <h2 style="margin: 0;">Diapositivas</h2>
+    <button onclick="toggleOverview()" style="padding: 8px 16px; border-radius: 8px; background: #334155; color: #fff; border: none; cursor: pointer; font-weight: 700;">Cerrar (O / Esc)</button>
+  </div>
+  <div id="overview-grid"></div>
+</div>
+
+<div id="hud">
+  <button onclick="prevSlide()" title="Anterior (←)">◀</button>
+  <span id="counter" style="align-self: center; padding: 0 6px; font-weight: 700; color: #f8fafc;">1 / 25</span>
+  <button onclick="nextSlide()" title="Siguiente (→)">▶</button>
+  <button id="btn-short" onclick="toggleShortMode()" title="Versión 25 min (14 slides) [C]">25m</button>
+  <button onclick="toggleOverview()" title="Vista general [O]">Grid</button>
+  <button onclick="toggleFullscreen()" title="Pantalla completa [F]">⛶</button>
+</div>
+
+<script>
+  const allSlides = Array.from(document.querySelectorAll('.slide'));
+  let shortMode = new URLSearchParams(window.location.search).get('short') === '1';
+  let visibleSlides = [];
+  let currentIndex = 0;
+
+  function computeVisible() {
+    visibleSlides = shortMode
+      ? allSlides.filter(s => s.dataset.short === '1')
+      : allSlides;
+    document.getElementById('btn-short').classList.toggle('active-mode', shortMode);
+  }
+
+  function showSlide(idx) {
+    if (visibleSlides.length === 0) return;
+    currentIndex = Math.max(0, Math.min(idx, visibleSlides.length - 1));
+    allSlides.forEach(s => s.classList.remove('active'));
+    visibleSlides[currentIndex].classList.add('active');
+    document.getElementById('counter').textContent = `${currentIndex + 1} / ${visibleSlides.length}`;
+  }
+
+  function nextSlide() { showSlide(currentIndex + 1); }
+  function prevSlide() { showSlide(currentIndex - 1); }
+
+  function toggleShortMode() {
+    const currentId = visibleSlides[currentIndex]?.dataset.id;
+    shortMode = !shortMode;
+    computeVisible();
+    const newIdx = visibleSlides.findIndex(s => s.dataset.id === currentId);
+    showSlide(newIdx >= 0 ? newIdx : 0);
+  }
+
+  function toggleOverview() {
+    const ov = document.getElementById('overview');
+    ov.classList.toggle('open');
+    if (ov.classList.contains('open')) {
+      const grid = document.getElementById('overview-grid');
+      grid.innerHTML = '';
+      visibleSlides.forEach((s, i) => {
+        const div = document.createElement('div');
+        div.className = 'ov-item' + (i === currentIndex ? ' current' : '');
+        div.innerHTML = `<div class="ov-num">Slide ${s.dataset.id}</div><div class="ov-title">${s.dataset.title}</div>`;
+        div.onclick = () => { showSlide(i); ov.classList.remove('open'); };
+        grid.appendChild(div);
+      });
+    }
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  function scaleDeck() {
+    const deck = document.getElementById('deck');
+    const scale = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    deck.style.transform = `scale(${scale})`;
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+    else if (e.key.toLowerCase() === 'o') toggleOverview();
+    else if (e.key.toLowerCase() === 'c') toggleShortMode();
+    else if (e.key.toLowerCase() === 'f') toggleFullscreen();
+    else if (e.key === 'Escape') document.getElementById('overview').classList.remove('open');
+  });
+
+  window.addEventListener('resize', scaleDeck);
+  computeVisible();
+  showSlide(0);
+  scaleDeck();
+</script>
+</body>
+</html>

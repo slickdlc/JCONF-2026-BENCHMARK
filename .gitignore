@@ -94,5 +94,3 @@ results/runs/**/*.csv.gz
 results/runs/**/*-app.log
 !results/.gitkeep
 !results/charts/
-
-slides/
