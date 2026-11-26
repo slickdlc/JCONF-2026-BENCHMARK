@@ -190,6 +190,16 @@ try {
         # Only a run set with at least one saved execution can serve as the next
         # baseline (it records baseline_dir -> the chain keeps all previous data).
         if ($newRun -and $execs.Count -gt 0) { $current = "results/runs/$($newRun.Name)" }
+        # Nothing executed because the WireMock validation trimmed every planned step:
+        # retrying cannot help (it is the downstream, not the SUT) -> stop with a clear reason.
+        if ($newRun -and $execs.Count -eq 0 -and $m -and $null -ne $m.downstream_max_clean_rps -and
+            -not $err -and @($items | Where-Object { $_.scenario -ne "io-bound" }).Count -eq 0) {
+            $finalStatus = "BLOCKED BY DOWNSTREAM: WireMock clean only up to $($m.downstream_max_clean_rps) rps, " +
+                "so io-bound steps above $([math]::Floor($m.downstream_max_clean_rps / 3)) rps were not run " +
+                "(they would measure WireMock, not Spring)"
+            Remove-Item -Recurse -Force $newRun.FullName   # empty run set, no data
+            break
+        }
         if ($attempt -eq $MaxAttempts) {
             $left = @((Get-Plan $current).items).Count
             $finalStatus = if ($left -eq 0) { "COMPLETE" } else { "INCOMPLETE ($left executions still pending)" }
