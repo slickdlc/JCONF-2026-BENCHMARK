@@ -436,21 +436,13 @@
     <section class="slide" data-id="2" data-title="La pregunta">
       <div class="slide-top">
         <span class="tag">Contexto</span>
-        <span class="event-pill">Encuesta rápida</span>
+        <span class="event-pill">La pregunta</span>
       </div>
       <div class="center-hero" style="align-items: center; text-align: center;">
-        <h1 style="font-size: 58px; max-width: 980px;">
+        <h1 style="font-size: 62px; max-width: 980px;">
           Spring Boot 4.2 + Java 25:<br>
           <span class="hl-blue">¿sigo necesitando Mono / Flux?</span>
         </h1>
-        <div class="grid-2" style="width: 100%; max-width: 860px; margin-top: 44px; flex: 0;">
-          <div class="card border-blue" style="text-align: left;">
-            <h3>✋ ¿Quién usa WebFlux hoy?</h3>
-          </div>
-          <div class="card border-green" style="text-align: left;">
-            <h3>✋ ¿Quién lo eligió por rendimiento?</h3>
-          </div>
-        </div>
       </div>
       <div class="slide-footer"><span>Bloque 1 · Contexto</span><span>2 / 25</span></div>
     </section>
@@ -459,36 +451,43 @@
     <section class="slide" data-id="3" data-short="1" data-title="Los 3 contendientes">
       <div class="slide-top">
         <span class="tag">Contexto</span>
-        <span class="event-pill"><code>/api/aggregate</code></span>
+        <span class="event-pill">Spring Boot 4.2 · Java 25 LTS</span>
       </div>
       <h2>Los 3 contendientes</h2>
       <div class="grid-3">
         <div class="card border-red">
           <h3 class="hl-red">MVC Platform</h3>
-          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;">Tomcat · 50 hilos OS</p>
-          <pre><span class="kw">var</span> a = supplyAsync(svc::callA, pool50);
-<span class="kw">var</span> b = supplyAsync(svc::callB, pool50);
-<span class="kw">var</span> c = supplyAsync(svc::callC, pool50);
-CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</span>();</pre>
+          <ul class="clean" style="margin-top: 12px;">
+            <li>Tomcat 11 (<strong>50 hilos OS</strong>)</li>
+            <li><code>RestClient</code> + JDBC / JPA</li>
+            <li>Código imperativo</li>
+          </ul>
+          <div style="margin-top: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(244, 63, 94, 0.1); border: 1px solid rgba(244, 63, 94, 0.25); font-size: 15px; color: #fda4af; align-self: flex-start;">
+            <span style="font-size: 18px;">💡</span>
+            <span>¿Por qué 50? (2 vCPU)</span>
+          </div>
         </div>
 
         <div class="card border-green">
           <h3 class="hl-green">MVC Virtual Threads</h3>
-          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;"><code>virtual.enabled=true</code></p>
-          <pre><span class="kw">var</span> a = supplyAsync(svc::callA, vtExec);
-<span class="kw">var</span> b = supplyAsync(svc::callB, vtExec);
-<span class="kw">var</span> c = supplyAsync(svc::callC, vtExec);
-CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</span>();</pre>
+          <ul class="clean" style="margin-top: 12px;">
+            <li><code>virtual.enabled=true</code></li>
+            <li><code>RestClient</code> + JDBC / JPA</li>
+            <li>Código imperativo</li>
+          </ul>
+          <div style="margin-top: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.25); font-size: 15px; color: #6ee7b7; align-self: flex-start;">
+            <span style="font-size: 18px;">🛡️</span>
+            <span>Sin <code>--enable-preview</code> (GA)</span>
+          </div>
         </div>
 
         <div class="card border-blue">
-          <h3 class="hl-blue">WebFlux (Netty)</h3>
-          <p style="font-size: 17px; color: var(--muted); margin-bottom: 12px;">Reactor + R2DBC</p>
-          <pre><span class="kw">return</span> Mono.<span class="fn">zip</span>(
-  svc.<span class="fn">callA</span>(),
-  svc.<span class="fn">callB</span>(),
-  svc.<span class="fn">callC</span>()
-).<span class="fn">map</span>(AggregatedResponse::<span class="kw">from</span>);</pre>
+          <h3 class="hl-blue">WebFlux (Reactivo)</h3>
+          <ul class="clean" style="margin-top: 12px;">
+            <li>Netty (Event Loop)</li>
+            <li><code>WebClient</code> + R2DBC</li>
+            <li><code>Mono</code> / <code>Flux</code> no bloqueante</li>
+          </ul>
         </div>
       </div>
       <div class="slide-footer"><span>Bloque 1 · Contexto</span><span>3 / 25</span></div>
@@ -661,17 +660,32 @@ CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</
       <div class="slide-footer"><span>Bloque 2 · Metodología</span><span>8 / 25</span></div>
     </section>
 
-    <!-- SLIDE 8: 3.1 I/O-BOUND HIPÓTESIS -->
-    <section class="slide" data-id="9" data-title="I/O-bound: Hipótesis">
+    <!-- SLIDE 9: 3.1 I/O-BOUND HIPÓTESIS Y CÓDIGO -->
+    <section class="slide" data-id="9" data-title="I/O-bound: /api/aggregate">
       <div class="slide-top">
         <span class="tag">3.1 · I/O-bound</span>
-        <span class="event-pill">Fan-out: 100 / 200 / 300 ms</span>
+        <span class="event-pill"><code>/api/aggregate</code> · Fan-out 100 / 200 / 300 ms</span>
       </div>
-      <div class="center-hero">
-        <h2>Escenario 1: I/O-bound</h2>
-        <div class="kpi" style="width: 100%; max-width: 780px; margin-top: 18px;">
-          <div class="label" style="margin-bottom: 10px;">Hipótesis para 50 hilos de Tomcat</div>
-          <div class="num hl-red" style="font-size: 62px;">50 / 0,3 s ≈ 166 rps</div>
+      <h2>Escenario 1: I/O-bound (fan-out paralelo)</h2>
+      <div class="kpi" style="margin-bottom: 18px; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center;">
+        <div class="label">Hipótesis para 50 hilos de Tomcat</div>
+        <div class="num hl-red" style="font-size: 38px; margin-bottom: 0;">50 / 0,3 s ≈ 166 rps</div>
+      </div>
+      <div class="grid-2" style="flex: 0.9;">
+        <div class="card border-green">
+          <h3 class="hl-green">MVC (Platform / Virtual Threads)</h3>
+          <pre style="margin-top: 8px;"><span class="kw">var</span> a = supplyAsync(svc::callA, executor);
+<span class="kw">var</span> b = supplyAsync(svc::callB, executor);
+<span class="kw">var</span> c = supplyAsync(svc::callC, executor);
+CompletableFuture.<span class="fn">allOf</span>(a, b, c).<span class="fn">join</span>();</pre>
+        </div>
+        <div class="card border-blue">
+          <h3 class="hl-blue">WebFlux (Netty)</h3>
+          <pre style="margin-top: 8px;"><span class="kw">return</span> Mono.<span class="fn">zip</span>(
+  svc.<span class="fn">callA</span>(),
+  svc.<span class="fn">callB</span>(),
+  svc.<span class="fn">callC</span>()
+).<span class="fn">map</span>(AggregatedResponse::<span class="kw">from</span>);</pre>
         </div>
       </div>
       <div class="slide-footer"><span>Bloque 3 · Resultados</span><span>9 / 25</span></div>
@@ -1128,23 +1142,14 @@ GET /api/demo/scopedvalue</pre>
   <button onclick="prevSlide()" title="Anterior (←)">◀</button>
   <span id="counter" style="align-self: center; padding: 0 6px; font-weight: 700; color: #f8fafc;">1 / 25</span>
   <button onclick="nextSlide()" title="Siguiente (→)">▶</button>
-  <button id="btn-short" onclick="toggleShortMode()" title="Versión 25 min (14 slides) [C]">25m</button>
   <button onclick="toggleOverview()" title="Vista general [O]">Grid</button>
   <button onclick="toggleFullscreen()" title="Pantalla completa [F]">⛶</button>
 </div>
 
 <script>
   const allSlides = Array.from(document.querySelectorAll('.slide'));
-  let shortMode = new URLSearchParams(window.location.search).get('short') === '1';
-  let visibleSlides = [];
+  const visibleSlides = allSlides;
   let currentIndex = 0;
-
-  function computeVisible() {
-    visibleSlides = shortMode
-      ? allSlides.filter(s => s.dataset.short === '1')
-      : allSlides;
-    document.getElementById('btn-short').classList.toggle('active-mode', shortMode);
-  }
 
   function showSlide(idx) {
     if (visibleSlides.length === 0) return;
@@ -1156,14 +1161,6 @@ GET /api/demo/scopedvalue</pre>
 
   function nextSlide() { showSlide(currentIndex + 1); }
   function prevSlide() { showSlide(currentIndex - 1); }
-
-  function toggleShortMode() {
-    const currentId = visibleSlides[currentIndex]?.dataset.id;
-    shortMode = !shortMode;
-    computeVisible();
-    const newIdx = visibleSlides.findIndex(s => s.dataset.id === currentId);
-    showSlide(newIdx >= 0 ? newIdx : 0);
-  }
 
   function toggleOverview() {
     const ov = document.getElementById('overview');
@@ -1199,13 +1196,11 @@ GET /api/demo/scopedvalue</pre>
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
     else if (e.key.toLowerCase() === 'o') toggleOverview();
-    else if (e.key.toLowerCase() === 'c') toggleShortMode();
     else if (e.key.toLowerCase() === 'f') toggleFullscreen();
     else if (e.key === 'Escape') document.getElementById('overview').classList.remove('open');
   });
 
   window.addEventListener('resize', scaleDeck);
-  computeVisible();
   showSlide(0);
   scaleDeck();
 </script>
